@@ -301,6 +301,23 @@ COMBO_RULES = [
 # CORE SCORING ENGINE
 # ──────────────────────────────────────────────
 
+def call_ollama(prompt, model="llama3.1:latest"):
+    """Call Ollama and return the response text."""
+    try:
+        result = subprocess.run(
+            ["ollama", "run", model],
+            input=prompt,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='ignore',
+            timeout=180
+        )
+        return result.stdout.strip()
+    except Exception as e:
+        return f"[Ollama Error] {e}"
+
+
 def calculate_risk_score(report):
     """
     Returns (score_percent, triggered_rules, triggered_combos, frameworks, details).
