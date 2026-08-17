@@ -1,3 +1,16 @@
+# ── Large binary files (excluded from repo) ──────────────
+frida-server
+frida-server.xz
+frida-server-*
+*.apk
+sc0pe_android_report.json
+sc0pe_ai_report.json
+sc0pe_risk_report.json
+sc0pe_reports/
+webui_uploads/
+temp.txt
+NativeLibs_extracted/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
