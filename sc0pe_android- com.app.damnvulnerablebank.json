@@ -1,0 +1,19 @@
+{
+    "extracted_urls": [],
+    "application_files": [],
+    "logcat_outputs": {
+        "file": [],
+        "intent": [
+            "android.intent.action.PACKAGE_ADDED dat=package:com.kira.malware flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.\r",
+            "android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver\r"
+        ],
+        "provider": [
+            "android.providers.contacts.ContactLocaleUtils.setLocales(com.android.providers.contacts.LocaleSet)(ContactLocaleUtils.java:558) waiters=1 in void com.android.providers.contacts.ContactsProvider2.initForDefaultLocale() for 594ms\r",
+            "android.providers.calendar/u0a84 (adj 955): empty for 1807s\r"
+        ],
+        "app_role": [
+            "android.app.role.BROWSER\r"
+        ],
+        "method": []
+    }
+}
