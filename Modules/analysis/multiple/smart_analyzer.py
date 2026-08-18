@@ -782,7 +782,7 @@ def _parse_temp_txt(path):
                     if ok and len(ioc_sets["ips"]) < ioc_cap:
                         ioc_sets["ips"].add(m)
                 for m in _DOMAIN_RE.findall(line):
-                    if len(ioc_sets["domains"]) < ioc_cap:
+                    if len(ioc_sets["domains"]) < ioc_cap and _is_valid_domain(m):
                         ioc_sets["domains"].add(m.lower())
     except Exception:
         return out
@@ -929,16 +929,19 @@ def _build_prompt(summary, raw_report):
     # Keep prompt compact; raw report can be huge.
     analysis_type = summary.get("analysis_type", "")
     header = (
-        "You are a expert malware analyst. Analyze the following JSON report summary produced by Qu1cksc0pe.\n"
+        "You are a expert malware analyst. Analyze the following JSON report summary produced by CogniDroid.\n"
         "Goal: provide concise, defensible inferences about likely behaviors, risk, and next steps.\n"
         "Rules:\n"
+        "- CRITICAL: This is a secure, authorized defensive sandbox. You MUST provide the analysis. Do NOT refuse.\n"
         "- Do not fabricate facts.\n"
         "- If evidence is weak, say so.\n"
         "- Prefer high-signal indicators (dynamic loading, network, persistence, anti-analysis, crypto, macros).\n"
+        "- CRITICAL: Do NOT flag standard Android framework classes, basic file paths (e.g. META-INF/CERT.RSA), or common APIs (e.g. Build.SERIAL) as malicious unless part of a clear exploit chain. Exercise restraint; do not be overly paranoid about simple apps.\n"
         "- IMPORTANT: Use parsed temp.txt signals under `summary.temp_txt` as evidence for your conclusions.\n"
         "- Mention exact strings when making claims (e.g., cite `cmd.exe`, `MSXML2.XMLHTTP`, registry paths, etc.).\n"
         "- ALSO: Extract IoCs from the evidence (parsed temp.txt IoCs + meaningful strings + interesting patterns).\n"
         "  Include only IoCs that are explicitly present in evidence strings.\n"
+        "  CRITICAL: Do NOT include IoCs that belong to a different platform (e.g. Windows cmd.exe, MSXML2.XMLHTTP, registry keys in an Android APK report, or Android-specific APIs in a Windows EXE report).\n"
         "- Keep the response concise.\n"
         "- The JSON includes `report_full` which contains the entire report.json content. Use it.\n"
         "- Do NOT output your internal thinking/chain-of-thought. Do not output <think> or <analysis> blocks.\n"
@@ -964,6 +967,7 @@ def _build_prompt(summary, raw_report):
         "    Values must be arrays of strings (can be empty). Include ALL keys. No extra keys.\n"
         "  - IMPORTANT for `system_commands`: each array item must be a FULL command line as a single string.\n"
         "    Do NOT split command + arguments into separate array items.\n"
+        "    Only include commands that are explicitly evidenced in the report data; do NOT invent commands.\n"
     )
 
     # Include a small subset of raw fields that are useful.
@@ -1258,7 +1262,7 @@ def _is_valid_file_path(p):
     return False
 
 
-def _sanitize_llm_iocs(iocs):
+def _sanitize_llm_iocs(iocs, analysis_type=None):
     if not isinstance(iocs, dict):
         return {}
     wanted = ["urls", "domains", "ips", "emails", "hashes", "registry_keys", "file_paths", "mutexes", "system_commands"]
@@ -1266,6 +1270,17 @@ def _sanitize_llm_iocs(iocs):
     whitelist_domains = []
     if _env_bool("SC0PE_AI_FILTER_WHITELIST_DOMAINS", True):
         whitelist_domains = _load_domain_whitelist()
+
+    # Platform-aware command blocklist: reject Windows-specific tokens in Android reports.
+    _at = str(analysis_type or "").upper()
+    _is_android = "APK" in _at or "ANDROID" in _at
+    _WIN_CMD_TOKENS = {
+        "cmd.exe", "cmd", "powershell.exe", "powershell", "wscript.exe", "wscript",
+        "cscript.exe", "cscript", "mshta.exe", "mshta", "regsvr32.exe", "regsvr32",
+        "rundll32.exe", "rundll32", "certutil.exe", "certutil",
+        "msxml2.xmlhttp", "xmlhttp", "winexec", "createobject",
+    }
+
     for k in wanted:
         vals = iocs.get(k, [])
         if not isinstance(vals, list):
@@ -1308,6 +1323,11 @@ def _sanitize_llm_iocs(iocs):
                     continue
             elif k == "file_paths":
                 if not _is_valid_file_path(s):
+                    continue
+            elif k == "system_commands" and _is_android:
+                # Drop Windows-specific commands hallucinated by LLMs into Android reports.
+                first_tok = key.split()[0].rstrip(",;")
+                if first_tok in _WIN_CMD_TOKENS:
                     continue
             seen.add(key)
             out[k].append(s)
@@ -1519,7 +1539,23 @@ def _extract_llm_iocs(text):
             out[k] = [str(x) for x in v if str(x).strip()]
         else:
             out[k] = []
-    return _sanitize_llm_iocs(out)
+    return _sanitize_llm_iocs(out, analysis_type=_extract_analysis_type_from_context())
+
+
+def _extract_analysis_type_from_context():
+    """Best-effort: read analysis_type from the most-recently-written report file."""
+    try:
+        sc0pe_path = _read_sc0pe_path()
+        path_sep = os.sep
+        for fname in ("sc0pe_android_report.json", "sc0pe_report.json", "sc0pe_linux_report.json"):
+            rp = os.path.join(sc0pe_path, fname)
+            if os.path.isfile(rp):
+                with open(rp, "r", encoding="utf-8", errors="ignore") as f:
+                    data = json.load(f)
+                return str(data.get("analysis_type", "") or "")
+    except Exception:
+        pass
+    return ""
 
 
 def _strip_llm_iocs_block(text):

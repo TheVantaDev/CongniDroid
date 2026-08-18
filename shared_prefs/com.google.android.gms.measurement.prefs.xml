@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <long name="last_upload" value="1784966119031" />
+    <long name="first_open_time" value="1784966118813" />
+    <string name="admob_app_id">ca-app-pub-5897827490446968~7186304422</string>
+    <string name="gmp_app_id"></string>
+    <string name="app_instance_id">c7a4d688a6adddde2dec0a893a451779</string>
+    <boolean name="app_backgrounded" value="true" />
+    <boolean name="use_service" value="true" />
+    <boolean name="deferred_analytics_collection" value="true" />
+    <boolean name="has_been_opened" value="true" />
+    <boolean name="use_dynamite_api" value="true" />
+    <boolean name="allow_remote_dynamite" value="false" />
+    <long name="last_pause_time" value="1784985967056" />
+    <boolean name="start_new_session" value="true" />
+</map>

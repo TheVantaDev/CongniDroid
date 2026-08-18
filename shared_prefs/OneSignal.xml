@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="ONESIGNAL_USERSTATE_DEPENDVALYES_CURRENT_STATE">{&quot;subscribableStatus&quot;:1,&quot;userSubscribePref&quot;:true,&quot;androidPermission&quot;:true,&quot;session&quot;:false}</string>
+    <string name="ONESIGNAL_USERSTATE_SYNCVALYES_CURRENT_STATE">{&quot;notification_types&quot;:1,&quot;app_id&quot;:&quot;a902e227-35ad-4a92-a10b-2142d84bbe77&quot;,&quot;device_os&quot;:&quot;11&quot;,&quot;timezone&quot;:19800,&quot;timezone_id&quot;:&quot;Asia\/Kolkata&quot;,&quot;language&quot;:&quot;en&quot;,&quot;sdk&quot;:&quot;040401&quot;,&quot;sdk_type&quot;:&quot;native&quot;,&quot;android_package&quot;:&quot;com.ludo.paisa&quot;,&quot;device_model&quot;:&quot;sdk_gphone_arm64&quot;,&quot;game_version&quot;:13,&quot;net_type&quot;:0,&quot;carrier&quot;:&quot;Android&quot;,&quot;rooted&quot;:true,&quot;identifier&quot;:&quot;eMuQ0YYNa-8:APA91bEBD_0FOlqfxlA7B1pvOWgElvX9iVc4vsUt2R88ve0H5MojH46YgdnLM3zCF_XT-Zsni1Uqg-bgYAheV5bE4q02ygN30cPjAXGNTtR0_Lk2WS3rnEo&quot;,&quot;device_type&quot;:1}</string>
+    <boolean name="GT_FIREBASE_TRACKING_ENABLED" value="false" />
+    <int name="PREFS_OS_INDIRECT_ATTRIBUTION_WINDOW" value="60" />
+    <boolean name="PREFS_OS_INDIRECT_ENABLED" value="true" />
+    <boolean name="PREFS_OS_UNATTRIBUTED_ENABLED" value="true" />
+    <boolean name="OS_CLEAR_GROUP_SUMMARY_CLICK" value="true" />
+    <string name="ONESIGNAL_USERSTATE_SYNCVALYES_smsTOSYNC_STATE">{&quot;app_id&quot;:&quot;a902e227-35ad-4a92-a10b-2142d84bbe77&quot;,&quot;device_os&quot;:&quot;11&quot;,&quot;timezone&quot;:19800,&quot;timezone_id&quot;:&quot;Asia\/Kolkata&quot;,&quot;language&quot;:&quot;en&quot;,&quot;sdk&quot;:&quot;040401&quot;,&quot;sdk_type&quot;:&quot;native&quot;,&quot;android_package&quot;:&quot;com.ludo.paisa&quot;,&quot;device_model&quot;:&quot;sdk_gphone_arm64&quot;,&quot;game_version&quot;:13,&quot;net_type&quot;:0,&quot;carrier&quot;:&quot;Android&quot;,&quot;rooted&quot;:true}</string>
+    <string name="ONESIGNAL_USERSTATE_DEPENDVALYES_smsTOSYNC_STATE">{&quot;subscribableStatus&quot;:1,&quot;userSubscribePref&quot;:true,&quot;session&quot;:true}</string>
+    <boolean name="PREFS_OS_OUTCOMES_V2" value="false" />
+    <string name="PREFS_OS_HTTP_CACHE_PREFIX_CACHE_KEY_REMOTE_PARAMS">{&quot;awl_list&quot;:{},&quot;android_sender_id&quot;:&quot;67926012015&quot;,&quot;chnl_lst&quot;:[{&quot;chnl&quot;:{&quot;id&quot;:&quot;OS_d69cec7c-88bc-405d-b4bc-9898630be08f&quot;,&quot;nm&quot;:&quot;URGENT&quot;,&quot;dscr&quot;:&quot;&quot;,&quot;grp_id&quot;:&quot;OS_26cb7abd-0409-4833-9854-e24ead258245&quot;,&quot;grp_nm&quot;:&quot;URGENT&quot;},&quot;pri&quot;:&quot;8&quot;}],&quot;outcomes&quot;:{&quot;direct&quot;:{&quot;enabled&quot;:true},&quot;indirect&quot;:{&quot;notification_attribution&quot;:{&quot;minutes_since_displayed&quot;:60,&quot;limit&quot;:10},&quot;enabled&quot;:true},&quot;unattributed&quot;:{&quot;enabled&quot;:true}},&quot;logging_config&quot;:{&quot;log_level&quot;:&quot;ERROR&quot;},&quot;receive_receipts_enable&quot;:false}</string>
+    <int name="PREFS_OS_IAM_INDIRECT_ATTRIBUTION_WINDOW" value="1440" />
+    <int name="PREFS_OS_NOTIFICATION_LIMIT" value="10" />
+    <boolean name="PREFS_OS_REQUIRES_USER_PRIVACY_CONSENT" value="false" />
+    <long name="GT_UNSENT_ACTIVE_TIME" value="2" />
+    <int name="PREFS_OS_IAM_LIMIT" value="10" />
+    <string name="ONESIGNAL_USERSTATE_SYNCVALYES_emailTOSYNC_STATE">{&quot;app_id&quot;:&quot;a902e227-35ad-4a92-a10b-2142d84bbe77&quot;,&quot;device_os&quot;:&quot;11&quot;,&quot;timezone&quot;:19800,&quot;timezone_id&quot;:&quot;Asia\/Kolkata&quot;,&quot;language&quot;:&quot;en&quot;,&quot;sdk&quot;:&quot;040401&quot;,&quot;sdk_type&quot;:&quot;native&quot;,&quot;android_package&quot;:&quot;com.ludo.paisa&quot;,&quot;device_model&quot;:&quot;sdk_gphone_arm64&quot;,&quot;game_version&quot;:13,&quot;net_type&quot;:0,&quot;carrier&quot;:&quot;Android&quot;,&quot;rooted&quot;:true}</string>
+    <long name="OS_LAST_SESSION_TIME" value="1784985969105" />
+    <set name="PREFS_OS_UNATTRIBUTED_UNIQUE_OUTCOME_EVENTS_SENT" />
+    <boolean name="PREFS_OS_DIRECT_ENABLED" value="true" />
+    <string name="ONESIGNAL_USERSTATE_DEPENDVALYES_TOSYNC_STATE">{&quot;subscribableStatus&quot;:1,&quot;userSubscribePref&quot;:true,&quot;androidPermission&quot;:true,&quot;session&quot;:false}</string>
+    <string name="GT_APP_ID">a902e227-35ad-4a92-a10b-2142d84bbe77</string>
+    <long name="OS_LAST_LOCATION_TIME" value="1785132523771" />
+    <boolean name="PREFS_OS_RECEIVE_RECEIPTS_ENABLED" value="false" />
+    <string name="PREFS_OS_ETAG_PREFIX_CACHE_KEY_REMOTE_PARAMS">W/&quot;d7c25efcb31e2b5d7b0091ffd4b6d956&quot;</string>
+    <string name="GT_PLAYER_ID">356005ea-2227-4145-81ee-f89e9d8ec488</string>
+    <boolean name="OS_RESTORE_TTL_FILTER" value="true" />
+    <string name="ONESIGNAL_USERSTATE_DEPENDVALYES_emailTOSYNC_STATE">{&quot;subscribableStatus&quot;:1,&quot;userSubscribePref&quot;:true,&quot;session&quot;:true}</string>
+    <string name="ONESIGNAL_USERSTATE_SYNCVALYES_TOSYNC_STATE">{&quot;app_id&quot;:&quot;a902e227-35ad-4a92-a10b-2142d84bbe77&quot;,&quot;device_os&quot;:&quot;11&quot;,&quot;timezone&quot;:19800,&quot;timezone_id&quot;:&quot;Asia\/Kolkata&quot;,&quot;language&quot;:&quot;en&quot;,&quot;sdk&quot;:&quot;040401&quot;,&quot;sdk_type&quot;:&quot;native&quot;,&quot;android_package&quot;:&quot;com.ludo.paisa&quot;,&quot;device_model&quot;:&quot;sdk_gphone_arm64&quot;,&quot;game_version&quot;:13,&quot;net_type&quot;:0,&quot;carrier&quot;:&quot;Android&quot;,&quot;rooted&quot;:true,&quot;identifier&quot;:&quot;eMuQ0YYNa-8:APA91bEBD_0FOlqfxlA7B1pvOWgElvX9iVc4vsUt2R88ve0H5MojH46YgdnLM3zCF_XT-Zsni1Uqg-bgYAheV5bE4q02ygN30cPjAXGNTtR0_Lk2WS3rnEo&quot;,&quot;device_type&quot;:1,&quot;notification_types&quot;:1}</string>
+</map>

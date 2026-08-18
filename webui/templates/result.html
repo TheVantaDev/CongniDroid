@@ -86,6 +86,139 @@
   </article>
   {% endif %}
 
+  {% if job.dyn_loaded %}
+  <article class="glass report-section">
+    <h2>Dynamic Analysis (Behavioral)</h2>
+    <div class="signal-grid">
+      {% if job.dyn_ui.extracted_urls %}
+      <section class="signal-card">
+        <header>
+          <h3>Extracted URLs (Memory Dump)</h3>
+          <span>{{ job.dyn_ui.extracted_urls|length }}</span>
+        </header>
+        <ul>
+          {% for url in job.dyn_ui.extracted_urls %}
+          <li>{{ url }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if job.dyn_ui.logcat_outputs.file %}
+      <section class="signal-card">
+        <header>
+          <h3>File Activity (Logcat)</h3>
+          <span>{{ job.dyn_ui.logcat_outputs.file|length }}</span>
+        </header>
+        <ul>
+          {% for f in job.dyn_ui.logcat_outputs.file %}
+          <li>{{ f }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+      
+      {% if job.dyn_ui.logcat_outputs.intent %}
+      <section class="signal-card">
+        <header>
+          <h3>Intents (Logcat)</h3>
+          <span>{{ job.dyn_ui.logcat_outputs.intent|length }}</span>
+        </header>
+        <ul>
+          {% for i in job.dyn_ui.logcat_outputs.intent %}
+          <li>{{ i }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+  </article>
+  {% endif %}
+
+  {% if job.report_ui.heuristic_score %}
+  <article class="glass report-section">
+    <h2>Heuristic Risk Score</h2>
+    <div class="signal-grid" style="display: flex; align-items: flex-start; gap: 2rem;">
+      <div style="flex: 0 0 150px; text-align: center;">
+        {% set rscore = job.report_ui.heuristic_score.score if job.report_ui.heuristic_score.score is defined else job.report_ui.heuristic_score.heuristic_score %}
+        {% set risklvl = job.report_ui.heuristic_score.risk if job.report_ui.heuristic_score.risk is defined else job.report_ui.heuristic_score.risk_label %}
+        <div style="font-size: 3rem; font-weight: 800; color: {% if 'CRITICAL' in risklvl|upper or 'HIGH' in risklvl|upper %}#ff4d4d{% elif 'MEDIUM' in risklvl|upper %}#ffa64d{% else %}#4dff4d{% endif %};">
+          {{ rscore }}%
+        </div>
+        <div style="font-size: 1.2rem; font-weight: 600; text-transform: uppercase;">{{ risklvl }}</div>
+      </div>
+      
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 0.5rem;">
+        {% if job.report_ui.heuristic_score.breakdown %}
+        <!-- OLD FORMAT -->
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+            <span>Permissions (Weight: 30%)</span>
+            <span>{{ job.report_ui.heuristic_score.breakdown.Permissions }}%</span>
+          </div>
+          <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; overflow: hidden;">
+            <div style="background: #a64dff; height: 100%; width: {{ (job.report_ui.heuristic_score.breakdown.Permissions / 30) * 100 }}%;"></div>
+          </div>
+        </div>
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+            <span>Suspicious APIs (Weight: 40%)</span>
+            <span>{{ job.report_ui.heuristic_score.breakdown.APIs }}%</span>
+          </div>
+          <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; overflow: hidden;">
+            <div style="background: #ff4d4d; height: 100%; width: {{ (job.report_ui.heuristic_score.breakdown.APIs / 40) * 100 }}%;"></div>
+          </div>
+        </div>
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+            <span>Components (Weight: 15%)</span>
+            <span>{{ job.report_ui.heuristic_score.breakdown.Components }}%</span>
+          </div>
+          <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; overflow: hidden;">
+            <div style="background: #4d94ff; height: 100%; width: {{ (job.report_ui.heuristic_score.breakdown.Components / 15) * 100 }}%;"></div>
+          </div>
+        </div>
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+            <span>Obfuscation / Evasion (Weight: 15%)</span>
+            <span>{{ job.report_ui.heuristic_score.breakdown.Obfuscation }}%</span>
+          </div>
+          <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; overflow: hidden;">
+            <div style="background: #ffa64d; height: 100%; width: {{ (job.report_ui.heuristic_score.breakdown.Obfuscation / 15) * 100 }}%;"></div>
+          </div>
+        </div>
+        
+        {% else %}
+        <!-- NEW FORMAT -->
+          {% for rule in job.report_ui.heuristic_score.triggered_rules %}
+          <div style="background: rgba(255,255,255,0.05); padding: 8px 12px; border-radius: 6px; border-left: 4px solid #a64dff;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.95rem; font-weight: 600;">
+              <span>{{ rule.name }}</span>
+            </div>
+            <div style="font-size: 0.85rem; opacity: 0.7; margin-top: 4px;">{{ rule.desc }}</div>
+          </div>
+          {% endfor %}
+          
+          {% for combo in job.report_ui.heuristic_score.triggered_combinations %}
+          <div style="background: rgba(255,77,77,0.1); padding: 8px 12px; border-radius: 6px; border-left: 4px solid #ff4d4d; margin-top: 4px;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.95rem; font-weight: 600; color: #ff4d4d;">
+              <span>⚠️ {{ combo.name }}</span>
+            </div>
+            <div style="font-size: 0.85rem; opacity: 0.8; margin-top: 4px;">{{ combo.desc }}</div>
+          </div>
+          {% endfor %}
+          
+          {% if not job.report_ui.heuristic_score.triggered_rules and not job.report_ui.heuristic_score.triggered_combinations %}
+          <div style="padding: 1rem; text-align: center; color: #4dff4d; font-weight: bold;">
+            No significant risk indicators triggered. App appears clean.
+          </div>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% endif %}
+
   <section class="report-main stack">
       {% if job.report_ui.metadata %}
       <article class="glass report-section">

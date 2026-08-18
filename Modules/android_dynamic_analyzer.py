@@ -4,6 +4,7 @@ import re
 import os
 import sys
 import json
+import argparse
 import shutil
 import asyncio
 import configparser
@@ -54,8 +55,8 @@ except Exception:
 
 # Compatibility
 path_seperator = "/"
-adb_path = shutil.which("adb") or "adb"
-downloader = "wget"
+adb_path = shutil.which("adb") or "/Users/vishwaraj/Library/Android/sdk/platform-tools/adb"
+downloader = "curl -O -s -L"
 remover = "rm -rf" # Instant, brutal lol :)
 if sys.platform == "win32":
     path_seperator = "\\"
@@ -113,7 +114,9 @@ report = {
 }
 
 class AndroidDynamicAnalyzer:
-    def __init__(self, target_file, is_installed):
+    def __init__(self, target_file, is_installed, auto=False, timeout=60):
+        self.auto = auto
+        self.timeout = timeout
         self.target_file = target_file
         self.is_installed = is_installed
         self.device = None
@@ -142,9 +145,13 @@ class AndroidDynamicAnalyzer:
                     if "\tdevice" in dev.decode():
                         d_table.add_row(dev.decode().split("\t")[0])
                         select_devices.append(dev.decode().split("\t")[0])
-            print(d_table)
-            dev_completer = WordCompleter(select_devices)
-            self.device = prompt(">>> Enter Target Device [Press TAB to auto-complete]: ", completer=dev_completer)
+            if self.auto:
+                self.device = select_devices[0]
+                print(f"Auto-selected device: {self.device}")
+            else:
+                print(d_table)
+                dev_completer = WordCompleter(select_devices)
+                self.device = prompt(">>> Enter Target Device [Press TAB to auto-complete]: ", completer=dev_completer)
         else:
             print(f"{errorS} There is no android device found. You should check your ADB connections!")
             sys.exit(1)
@@ -159,26 +166,38 @@ class AndroidDynamicAnalyzer:
     def install_setup_frida(self):
         print(f"{infoS} Frida server not found! Installing it for you...")
         self.device_arch = subprocess.run(f"{adb_path} -s {self.device} shell getprop ro.product.cpu.abi", shell=True, stdout=subprocess.PIPE).stdout.decode().strip("\n")
-        if "arm" in self.device_arch:
-            self.device_arch = "arm" # Handling arm based systems
+        if "arm64" in self.device_arch:
+            self.device_arch = "arm64"
+        elif "arm" in self.device_arch:
+            self.device_arch = "arm"
+        elif "x86_64" in self.device_arch:
+            self.device_arch = "x86_64"
+        elif "x86" in self.device_arch:
+            self.device_arch = "x86"
 
         # Download and setup the server
         print(f"{infoS} Downloading: [bold green]frida-server-{self.frida_version}-android-{self.device_arch}.xz")
-        proc = subprocess.run(f"{downloader} -q https://github.com/frida/frida/releases/download/{self.frida_version}/frida-server-{self.frida_version}-android-{self.device_arch}.xz", shell=True)
+        proc = subprocess.run(f"{downloader} https://github.com/frida/frida/releases/download/{self.frida_version}/frida-server-{self.frida_version}-android-{self.device_arch}.xz", shell=True)
         if proc.returncode == 0:
             print(f"{infoS} Installing FRIDA server to: [bold green]{self.device}")
-            _ = subprocess.run(f"unxz frida-server-{self.frida_version}-android-{self.device_arch}.xz", shell=True)
+            _ = subprocess.run(f"unxz -f frida-server-{self.frida_version}-android-{self.device_arch}.xz", shell=True)
             _ = subprocess.run(f"{adb_path} -s {self.device} push frida-server-{self.frida_version}-android-{self.device_arch} /data/local/tmp", shell=True)
             _ = subprocess.run(f"{adb_path} -s {self.device} shell chmod +x /data/local/tmp/frida-server-{self.frida_version}-android-{self.device_arch}", shell=True)
             _ = subprocess.run(f"{adb_path} -s {self.device} shell /data/local/tmp/frida-server-{self.frida_version}-android-{self.device_arch} &", shell=True, stderr=subprocess.PIPE, stdout=subprocess.PIPE)
             print(f"{infoS} Frida server is ready!")
     def bootup_frida_server(self):
         self.device_arch = subprocess.run(f"{adb_path} -s {self.device} shell getprop ro.product.cpu.abi", shell=True, stdout=subprocess.PIPE).stdout.decode().strip("\n")
-        if "arm" in self.device_arch:
-            self.device_arch = "arm" # Handling arm based systems
+        if "arm64" in self.device_arch:
+            self.device_arch = "arm64"
+        elif "arm" in self.device_arch:
+            self.device_arch = "arm"
+        elif "x86_64" in self.device_arch:
+            self.device_arch = "x86_64"
+        elif "x86" in self.device_arch:
+            self.device_arch = "x86"
 
         _ = subprocess.run(f"{adb_path} -s {self.device} shell /data/local/tmp/frida-server-{self.frida_version}-android-{self.device_arch} &", shell=True)
-        cf = subprocess.run("adb shell netstat -antp", shell=True, stdout=subprocess.PIPE).stdout
+        cf = subprocess.run(f"{adb_path} -s {self.device} shell netstat -antp", shell=True, stdout=subprocess.PIPE).stdout
         if b"frida-server" in cf:
             return True
         else:
@@ -214,9 +233,19 @@ class AndroidDynamicAnalyzer:
             if pack != b"":
                 p_array.append(pack.decode())
                 p_table.add_row(pack.decode())
-        print(p_table)
-        package_completer = WordCompleter(p_array)
-        self.target_package = prompt(">>> Enter Target Package [Press TAB to auto-complete]: ", completer=package_completer)
+        if self.auto and self.target_file:
+            try:
+                from androguard.core.bytecodes.apk import APK
+                apk = APK(self.target_file)
+                self.target_package = apk.get_package()
+                print(f"Auto-detected package: {self.target_package}")
+            except Exception as e:
+                print(f"Failed to extract package: {e}")
+                self.target_package = p_array[-1] if p_array else ""
+        else:
+            print(p_table)
+            package_completer = WordCompleter(p_array)
+            self.target_package = prompt(">>> Enter Target Package [Press TAB to auto-complete]: ", completer=package_completer)
     def get_target_app_name(self):
         if self.device_frida:
             for app in self.device_frida.enumerate_applications():
@@ -350,8 +379,8 @@ class AndroidDynamicAnalyzer:
         logged_files = []
         while True:
             for dirz in previous_states.keys():
-                pull = subprocess.run(f"{adb_path} -s {self.device} pull /data/data/{self.target_package}/{dirz}", shell=True, stdout=subprocess.PIPE).stdout
-                if b"No such file" in pull:
+                pull = subprocess.run(f"{adb_path} -s {self.device} pull /data/data/{self.target_package}/{dirz}", shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                if b"No such file" in pull.stderr or b"No such file" in pull.stdout or not os.path.exists(dirz):
                     continue
                 else:
                     current_state = os.listdir(dirz)
@@ -458,7 +487,10 @@ class AndroidDynamicAnalyzer:
             await asyncio.sleep(1)
 
     def cleanup_env(self):
-        chc = input(f"\n{infoC} Do you want to clean junk files before analysis? [Y/n]: ")
+        if self.auto:
+            chc = "n"
+        else:
+            chc = input(f"\n{infoC} Do you want to clean junk files before analysis? [Y/n]: ")
         if chc == "Y" or chc == "y":
             print(f"{infoS} Cleaning up...")
             for ff in previous_states.keys():
@@ -467,6 +499,37 @@ class AndroidDynamicAnalyzer:
 
 # This function is a skeleton for our program
 def skeleton_program():
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--auto", action="store_true")
+    parser.add_argument("--timeout", type=int, default=60)
+    parser.add_argument("target", nargs="?", default=None)
+    args = parser.parse_args()
+
+    if args.auto:
+        ada = AndroidDynamicAnalyzer(args.target, False, auto=True, timeout=args.timeout)
+        ada.preparation_phase_main()
+        print("Starting headless analysis...")
+        event_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(event_loop)
+        dummy_table = Table() # headless doesn't need to render it
+        event_loop.create_task(ada.file_crawler(dummy_table))
+        event_loop.create_task(ada.logcat_parser(dummy_table))
+        event_loop.create_task(ada.check_alive_process())
+        
+        async def headless_runner():
+            for i in range(args.timeout):
+                if ada.target_acquired:
+                    ada.memory_analyzer(dummy_table)
+                await asyncio.sleep(1)
+            # Final dump
+            with open(f"sc0pe_android-{ada.target_package}.json", "w") as rp_file:
+                json.dump(report, rp_file, indent=4)
+            print("Headless analysis complete.")
+        
+        event_loop.run_until_complete(headless_runner())
+        return
+
     print("\n[bold cyan][[bold red]1[bold cyan]][white] Install APK and analyze")
     print("[bold cyan][[bold red]2[bold cyan]][white] Analyze pre-installed package")
     choice = int(input(f"\n{infoC} Select: "))
@@ -528,6 +591,8 @@ def skeleton_program():
 if __name__ == "__main__":
     try:
         skeleton_program()
-    except:
-        print(f"{infoS} Program terminated!")
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print(f"{infoS} Program terminated: {e}")
         sys.exit(1)

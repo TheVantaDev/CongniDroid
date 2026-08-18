@@ -92,11 +92,11 @@ if os.name != "nt":
             _ph.write(sc0pe_path)
     else:
         # Parsing current path and write into handler
-        sc0pe_path = str(os.getcwd())
+        sc0pe_path = os.path.dirname(os.path.abspath(__file__))
         with open(_PH_FILE, "w") as _ph:
             _ph.write(sc0pe_path)
 else:
-    sc0pe_path = str(os.getcwd())
+    sc0pe_path = os.path.dirname(os.path.abspath(__file__))
     with open(_PH_FILE, "w") as _ph:
         _ph.write(sc0pe_path)
 

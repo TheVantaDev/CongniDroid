@@ -16,6 +16,9 @@ Usage: python3 risk_score.py [path_to_report.json]
 import json
 import os
 import sys
+import numpy as np
+import pandas as pd
+import xgboost as xgb
 
 # ──────────────────────────────────────────────
 # FRAMEWORK DETECTION
@@ -301,6 +304,8 @@ COMBO_RULES = [
 # CORE SCORING ENGINE
 # ──────────────────────────────────────────────
 
+import subprocess
+
 def call_ollama(prompt, model="llama3.1:latest"):
     """Call Ollama and return the response text."""
     try:
@@ -460,6 +465,142 @@ def main():
         json.dump(out, f, indent=4, ensure_ascii=False)
 
     print(f"[*] Risk report saved to: sc0pe_risk_report.json\n")
+
+    # ──────────────────────────────────────────────
+    # XGBOOST ML PREDICTION — DREBIN (ANDROGUARD)
+    # Input: report["drebin_raw_features"] populated
+    # by apkAnalyzer.py via AnalyzeAPK() DEX walk.
+    # ──────────────────────────────────────────────
+    try:
+        model_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Models")
+        xgb_model_path = os.path.join(model_dir, "xgb_risk_model.json")
+        features_path  = os.path.join(model_dir, "drebin_feature_names.json")
+
+        if not os.path.exists(xgb_model_path) or not os.path.exists(features_path):
+            print("[!] ML model files not found — skipping ML prediction.")
+        elif "drebin_raw_features" not in report or not report["drebin_raw_features"]:
+            print("[!] drebin_raw_features missing from report.")
+            print("    Re-run: qu1cksc0pe.py --file <apk> --analyze --report")
+        else:
+            raw = report["drebin_raw_features"]
+
+            with open(features_path, "r") as f:
+                feature_names = json.load(f)["feature_names"]
+
+            # ── Build lookup sets from Androguard's raw output ────────────
+            # Permissions: exact full string + short name (e.g. SEND_SMS)
+            perm_set = set()
+            for p in raw.get("permissions", []):
+                perm_set.add(p)
+                perm_set.add(p.split(".")[-1].upper())
+
+            # APIs: full class->method strings from DEX
+            api_set = set(raw.get("apis", []))
+
+            # Intent actions
+            intent_set = set()
+            for i in raw.get("intents", []):
+                intent_set.add(i)
+                intent_set.add(i.split(".")[-1])
+
+            # System paths and DEX strings
+            string_set = set(raw.get("strings", []))
+
+            # ── Map each of the 215 Drebin features to Androguard output ────
+            vector = np.zeros(len(feature_names))
+            matched_features = []
+
+            for i, feature in enumerate(feature_names):
+                hit = False
+
+                # ── 1. Intent actions ──────────────────────────────────────
+                if feature.startswith("android.intent.action.") or feature.startswith("intent.action."):
+                    short = feature.split(".")[-1]
+                    if feature in intent_set or short in intent_set:
+                        hit = True
+                    if not hit:
+                        hit = any(feature in s for s in string_set)
+
+                # ── 2. System paths ────────────────────────────────────────
+                elif feature.startswith("/"):
+                    hit = any(feature in s for s in string_set)
+
+                # ── 3. Plain permissions (ALL_CAPS, no dots) ──────────────
+                elif feature.replace("_", "").isupper() and "." not in feature:
+                    hit = feature in perm_set
+
+                # ── 4. L-prefixed Dalvik descriptor ───────────────────────
+                # e.g. "Ljava.lang.Class.getMethod" or "Ljavax.crypto.Cipher"
+                elif feature.startswith("L") and "." in feature:
+                    stripped = feature[1:]               # "java.lang.Class.getMethod"
+                    parts = stripped.split(".")
+                    last = parts[-1]
+                    if last and last[0].islower():
+                        # Has a method part: Ljava.lang.Class.getMethod
+                        method    = last
+                        dalvik_cls = "L" + "/".join(parts[:-1])   # "Ljava/lang/Class"
+                        hit = any(dalvik_cls in a and method in a for a in api_set)
+                        if not hit:
+                            hit = any(dalvik_cls in a for a in api_set)
+                    else:
+                        # Class-only: Ljavax.crypto.Cipher, Ljavax.crypto.spec.SecretKeySpec
+                        dalvik_cls = "L" + "/".join(parts)         # "Ljavax/crypto/Cipher"
+                        hit = any(dalvik_cls in a for a in api_set)
+
+                # ── 5. Java dotted names (no L prefix) ────────────────────
+                # e.g. "Runtime.exec", "TelephonyManager.getDeviceId",
+                #      "android.os.Binder", "android.telephony.SmsManager"
+                elif "." in feature:
+                    parts = feature.split(".")
+                    last = parts[-1]
+                    if last and last[0].islower():
+                        # class.method format: Runtime.exec, TelephonyManager.getDeviceId
+                        cls_part = ".".join(parts[:-1])
+                        # Direct substring match (works for short class names)
+                        hit = any(cls_part in a and last in a for a in api_set)
+                        if not hit:
+                            # Try Dalvik form: Ljava/lang/Runtime;->exec
+                            dalvik_cls = "L" + cls_part.replace(".", "/")
+                            hit = any(dalvik_cls in a and last in a for a in api_set)
+                    else:
+                        # Fully qualified class: android.os.Binder, android.content.pm.Signature
+                        dalvik_cls = "L" + feature.replace(".", "/")
+                        hit = any(dalvik_cls in a for a in api_set)
+
+                # ── 6. Simple names: DexClassLoader, ClassLoader, chmod ────
+                else:
+                    hit = any(feature in a for a in api_set)
+                    if not hit:
+                        # Fallback: check DEX string pool (for chmod, mount, remount etc.)
+                        hit = any(feature in s for s in string_set)
+
+                if hit:
+                    vector[i] = 1
+                    matched_features.append(feature)
+
+            # ── Run XGBoost ───────────────────────────────────────────────
+            bst = xgb.Booster()
+            bst.load_model(xgb_model_path)
+            df      = pd.DataFrame(vector.reshape(1, -1), columns=feature_names)
+            ml_prob = float(bst.predict(xgb.DMatrix(df))[0])
+
+            ml_verdict = "🔴 MALWARE" if ml_prob >= 0.5 else "🟢 BENIGN"
+            bar = "█" * int(ml_prob * 30) + "░" * (30 - int(ml_prob * 30))
+
+            print(f"\n╭──────────────────────── ML Inference (Drebin/Androguard) ─────────────────────────╮")
+            print(f"│  Matched {len(matched_features):>3} / 215 Drebin features                                             │")
+            print(f"│  [{bar}] {ml_prob*100:5.1f}%                            │")
+            print(f"│  Verdict : {ml_verdict:<71} │")
+            print(f"╰───────────────────────────────────────────────────────────────────────────────────╯\n")
+
+            if matched_features:
+                print("  [Matched Drebin features]:")
+                for mf in sorted(matched_features):
+                    print(f"    + {mf}")
+                print()
+
+    except Exception as e:
+        print(f"[!] ML Prediction failed: {e}")
 
 
 if __name__ == "__main__":

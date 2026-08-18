@@ -50,60 +50,9 @@ class AnalysisPreset:
 PRESETS: "OrderedDict[str, AnalysisPreset]" = OrderedDict(
     {
         "analyze": AnalysisPreset(
-            label="Standart Analysis",
+            label="Standard Analysis",
             description="OS/file type auto-detection with static triage, JSON report, and VirusTotal file lookup.",
             args=("--analyze",),
-            report_default=True,
-        ),
-        "docs": AnalysisPreset(
-            label="Document",
-            description="Document, macro and VB-family script analysis with report and VirusTotal file lookup.",
-            args=("--docs",),
-            report_default=True,
-        ),
-        "archive": AnalysisPreset(
-            label="Archive",
-            description="Archive inspection with nested IOC/YARA triage, JSON report, optional AI support, and VirusTotal file lookup.",
-            args=("--archive",),
-            report_default=True,
-        ),
-        "hashscan": AnalysisPreset(
-            label="Hash Scan",
-            description="Hash lookup against local malware signature database.",
-            args=("--hashscan",),
-        ),
-        "packer": AnalysisPreset(
-            label="Packer Detect",
-            description="Packer signature detection for packed binaries with JSON report output.",
-            args=("--packer",),
-            report_default=True,
-        ),
-        "resource": AnalysisPreset(
-            label="Resource",
-            description="Resource section extraction and payload carving.",
-            args=("--resource",),
-        ),
-        "sigcheck": AnalysisPreset(
-            label="Signature",
-            description="Embedded signature scan and carved object detection.",
-            args=("--sigcheck",),
-        ),
-        "domain": AnalysisPreset(
-            label="Domain/IOC",
-            description="URL/IP/email extraction with JSON report support.",
-            args=("--domain",),
-            report_default=True,
-        ),
-        "lang": AnalysisPreset(
-            label="Language",
-            description="Programming language fingerprint analysis with JSON report output.",
-            args=("--lang",),
-            report_default=True,
-        ),
-        "vtFile": AnalysisPreset(
-            label="VirusTotal File",
-            description="Query file hash on VirusTotal (requires API key via --key_init).",
-            args=("--vtFile",),
             report_default=True,
         ),
     }
@@ -179,17 +128,19 @@ def _detect_new_reports(before: Dict[Path, int]) -> List[Path]:
     return [item[1] for item in changed]
 
 
-def _select_report_paths(changed_reports: List[Path], ai_enabled: bool) -> Tuple[Optional[Path], Optional[Path]]:
+def _select_report_paths(changed_reports: List[Path], ai_enabled: bool) -> Tuple[Optional[Path], Optional[Path], Optional[Path]]:
     if not changed_reports:
-        return None, None
+        return None, None, None
 
     ai_candidates = [path for path in changed_reports if path.name == "sc0pe_ai_report.json"]
-    non_ai_candidates = [path for path in changed_reports if path.name != "sc0pe_ai_report.json"]
+    dyn_candidates = [path for path in changed_reports if path.name.startswith("sc0pe_android-")]
+    
+    non_ai_candidates = [path for path in changed_reports if path.name not in ("sc0pe_ai_report.json", "sc0pe_risk_report.json") and not path.name.startswith("sc0pe_android-")]
 
     ai_report = ai_candidates[0] if ai_candidates else None
-    if ai_enabled and non_ai_candidates:
-        return non_ai_candidates[0], ai_report
-    return changed_reports[0], ai_report
+    dyn_report = dyn_candidates[0] if dyn_candidates else None
+    main_report = non_ai_candidates[0] if non_ai_candidates else (changed_reports[0] if changed_reports else None)
+    return main_report, ai_report, dyn_report
 
 
 def _report_bucket_dir(bucket: str) -> Path:
@@ -295,6 +246,15 @@ def _load_report_for_job(job: dict) -> dict:
         },
     }
 
+    dyn_resolved = _resolve_report_path(str(job.get("dyn_report_path") or ""))
+    if dyn_resolved and dyn_resolved.exists():
+        try:
+            raw_dyn = json.loads(dyn_resolved.read_text(encoding="utf-8"))
+            out["dyn_ui"] = raw_dyn
+            out["dyn_loaded"] = True
+        except:
+            out["dyn_loaded"] = False
+
     resolved = _resolve_report_path(str(job.get("report_path") or ""))
     if not resolved:
         if job.get("report_expected"):
@@ -308,6 +268,13 @@ def _load_report_for_job(job: dict) -> dict:
 
     try:
         report_data = json.loads(resolved.read_text(encoding="utf-8"))
+        
+        # Override heuristic score with new external risk report if it exists
+        risk_report_path = resolved.parent / "sc0pe_risk_report.json"
+        if risk_report_path.exists():
+            risk_data = json.loads(risk_report_path.read_text(encoding="utf-8"))
+            report_data["heuristic_score"] = risk_data
+            
     except Exception as exc:  # noqa: BLE001
         out["report_load_error"] = f"Report parse error: {exc}"
         return out
@@ -1154,6 +1121,7 @@ def build_frontend_payload(report_data: Optional[dict]) -> dict:
         "mitre_api_match_count",
         "permissions",
         "permission_summary",
+        "heuristic_score",
     }
 
     ai_output = ""
@@ -1345,6 +1313,7 @@ def build_frontend_payload(report_data: Optional[dict]) -> dict:
         "ai_output": ai_output,
         "ai_iocs": ai_iocs,
         "ai_context": ai_context,
+        "heuristic_score": report_data.get("heuristic_score"),
     }
 
 
@@ -1639,6 +1608,23 @@ def execute_preset(sample_path: Path, preset: AnalysisPreset, enable_ai: bool) -
 
     timed_out = False
     completed = None
+    dyn_future = None
+    dyn_executor = None
+    if str(sample_path).lower().endswith(".apk"):
+        dyn_cmd = [PYTHON_BIN, str(BASE_DIR / "Modules" / "android_dynamic_analyzer.py"), "--auto", "--timeout", "45", str(sample_path)]
+        dyn_executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        dyn_future = dyn_executor.submit(
+            subprocess.run,
+            dyn_cmd,
+            cwd=str(REPORTS_ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            env=env
+        )
+
     try:
         completed = subprocess.run(
             command,
@@ -1650,6 +1636,8 @@ def execute_preset(sample_path: Path, preset: AnalysisPreset, enable_ai: bool) -
             timeout=ANALYSIS_TIMEOUT_SECONDS,
             env=env,
         )
+        if dyn_future:
+            dyn_future.result()
     except subprocess.TimeoutExpired as exc:
         timed_out = True
         completed = subprocess.CompletedProcess(
@@ -1661,9 +1649,10 @@ def execute_preset(sample_path: Path, preset: AnalysisPreset, enable_ai: bool) -
 
     duration = round(time.perf_counter() - started, 2)
     changed_reports = _detect_new_reports(before_reports)
-    report_path, ai_report_path = _select_report_paths(changed_reports, ai_enabled=enable_ai)
+    report_path, ai_report_path, dyn_report_path = _select_report_paths(changed_reports, ai_enabled=enable_ai)
     stored_report_path = _store_generated_report(report_path, bucket="main")
     stored_ai_report_path = _store_generated_report(ai_report_path, bucket="ai")
+    stored_dyn_report_path = _store_generated_report(dyn_report_path, bucket="main")
 
     log_output = "\n".join(
         part for part in (_to_text(completed.stdout).strip(), _to_text(completed.stderr).strip()) if part
@@ -1706,6 +1695,7 @@ def execute_preset(sample_path: Path, preset: AnalysisPreset, enable_ai: bool) -
         "report_expected": report_expected,
         "report_path": stored_report_path,
         "ai_report_path": stored_ai_report_path,
+        "dyn_report_path": stored_dyn_report_path,
         "error_message": error_message,
     }
 
