@@ -192,3 +192,8 @@ cython_debug/
 
 # Debian package build output
 .deb_build/
+
+# Heavy dependencies and environment folders
+jadx/
+jadx.zip
+sc0pe_venv/
