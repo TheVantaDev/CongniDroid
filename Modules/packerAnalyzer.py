@@ -110,7 +110,7 @@ def _load_ai_model():
                 return model
         except Exception:
             pass
-    return "llama3"
+    return "llama3.2:3b"
 
 
 def _extract_json_object(text):

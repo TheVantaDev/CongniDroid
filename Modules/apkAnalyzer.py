@@ -1655,88 +1655,6 @@ class APKAnalyzer:
         else:
             print(f"{errorS} There is no URL pattern found!")
 
-    def calculate_heuristic_score(self):
-        # 1. Permissions (P)
-        P_val = 0.0
-        try:
-            num_danger = self.reportz.get("permission_summary", {}).get("dangerous", 0)
-            if num_danger >= 5:
-                P_val = 1.0
-            else:
-                P_val = num_danger / 5.0
-        except Exception:
-            pass
-            
-        # 2. APIs (A)
-        A_val = 0.0
-        try:
-            num_apis = 0
-            if "source_analysis" in self.reportz:
-                for k, v in self.reportz["source_analysis"].get("categories", {}).items():
-                    if "Obfuscation" not in k and "Packer" not in k and "Evasion" not in k and "Reflection" not in k:
-                        num_apis += v
-            if num_apis >= 10:
-                A_val = 1.0
-            else:
-                A_val = num_apis / 10.0
-        except Exception:
-            pass
-            
-        # 3. Components (C)
-        C_val = 0.0
-        try:
-            num_recv = len(self.reportz.get("receivers", []))
-            num_serv = len(self.reportz.get("services", []))
-            total = num_recv + num_serv
-            if total >= 5:
-                C_val = 1.0
-            else:
-                C_val = total / 5.0
-        except Exception:
-            pass
-            
-        # 4. Obfuscation (O)
-        O_val = 0.0
-        try:
-            obf_hits = 0
-            if "yara_matches" in self.reportz:
-                for match in self.reportz["yara_matches"]:
-                    if "Obfuscation" in match or "Evasion" in match or "Anti" in match:
-                        obf_hits += 1
-            if "source_analysis" in self.reportz:
-                for k, v in self.reportz["source_analysis"].get("categories", {}).items():
-                    if "Obfuscation" in k or "Evasion" in k or "Packer" in k or "Reflection" in k:
-                        obf_hits += v
-            if obf_hits > 0:
-                O_val = 1.0
-        except Exception:
-            pass
-            
-        # Final Score
-        score = (P_val * 0.3) + (A_val * 0.4) + (C_val * 0.15) + (O_val * 0.15)
-        score_percent = round(score * 100, 2)
-        
-        risk = "Low"
-        if score_percent >= 60:
-            risk = "Critical"
-        elif score_percent >= 40:
-            risk = "High"
-        elif score_percent >= 20:
-            risk = "Medium"
-            
-        self.reportz["heuristic_score"] = {
-            "score": score_percent,
-            "risk": risk,
-            "breakdown": {
-                "Permissions": round(P_val * 30, 2),
-                "APIs": round(A_val * 40, 2),
-                "Components": round(C_val * 15, 2),
-                "Obfuscation": round(O_val * 15, 2)
-            }
-        }
-        
-        print(f"\n{infoS} Heuristic Risk Score: [bold green]{score_percent}% [white]([bold red]{risk}[white])")
-
     # Permission analyzer
     def Analyzer(self, parsed):
         global danger
@@ -2010,11 +1928,17 @@ if __name__ == '__main__':
         # IP and URL value scan
         apka.Get_IP_URL()
 
-        # Calculate heuristic score
-        apka.calculate_heuristic_score()
-
         # Print reports
         if sys.argv[2] == "True":
             apka.report_writer("android", apka.reportz)
+
+            # Execute heuristic v2 on the generated report
+            print(f"\n{infoS} Calculating Heuristic Risk Score (v2)...")
+            report_name = "sc0pe_android_report.json"
+            risk_script = f"{sc0pe_path}{path_seperator}risk_score.py"
+            if os.path.exists(risk_script):
+                os.system(f"{py_binary} {risk_script} {report_name}")
+            else:
+                print(f"{errorS} risk_score.py not found at {risk_script}!")
     except KeyboardInterrupt:
         print("\n[bold white on red]An error occured. Press [blink]CTRL+C[/blink] to exit.\n")

@@ -219,12 +219,12 @@ def _maybe_run_ai(fast_mode=False):
 
     smart_analyzer_path = os.path.join(sc0pe_path, "Modules", "analysis", "multiple", "smart_analyzer.py")
     env = os.environ.copy()
-    env.setdefault("SC0PE_AI_TOTAL_BUDGET", "45")
+    env.setdefault("SC0PE_AI_TOTAL_BUDGET", "90")
     env.setdefault("SC0PE_AI_OLLAMA_HTTP_TIMEOUT", "25")
     env.setdefault("SC0PE_AI_HTTP_PROBE_TIMEOUT", "8")
     env.setdefault("SC0PE_AI_OLLAMA_CLI_TIMEOUT", "35")
-    env.setdefault("SC0PE_AI_OLLAMA_NUM_PREDICT", "280")
-    env.setdefault("SC0PE_AI_OLLAMA_RETRY_NUM_PREDICT", "560")
+    env.setdefault("SC0PE_AI_OLLAMA_NUM_PREDICT", "1200")
+    env.setdefault("SC0PE_AI_OLLAMA_RETRY_NUM_PREDICT", "2400")
     env.setdefault("SC0PE_AI_MAX_MODEL_CANDIDATES", "4")
     env.setdefault("SC0PE_AI_MAX_REPORT_CHARS", "65000")
     env.setdefault("SC0PE_AI_COMPACT_MAX_LIST_ITEMS", "24")
@@ -380,11 +380,14 @@ def BasicAnalyzer(analyzeFile):
             else:
                 execute_module(f"apkAnalyzer.py \"{analyzeFile}\" False APK")
             _maybe_run_ai()
-            if not args.report:
+            if not args.report and sys.stdin.isatty():
                 # APP Security
-                choice = str(input(f"\n{infoC} Do you want to check target app\'s security? This process will take a while.[Y/n]: "))
-                if choice == "Y" or choice == "y":
-                    execute_module(f"apkSecCheck.py")
+                try:
+                    choice = str(input(f"\n{infoC} Do you want to check target app\'s security? This process will take a while.[Y/n]: "))
+                    if choice.lower() in ("y", "yes"):
+                        execute_module(f"apkSecCheck.py")
+                except Exception:
+                    pass
 
     # Pcap analysis
     elif "pcap" in fileType or "capture file" in fileType or lower_ext in (".pcap", ".pcapng"):
@@ -493,10 +496,18 @@ def Qu1cksc0pe():
             else:
                 print(f"{infoS} Whoa!! Looks like we have a large file here.")
                 if args.analyze:
-                    choice = str(input(f"\n{infoC} Do you want to analyze this file anyway [y/N]?: "))
-                    if choice == "Y" or choice == "y":
+                    if not sys.stdin.isatty() or args.report:
                         BasicAnalyzer(analyzeFile=args.file)
                         sys.exit(0)
+                    else:
+                        try:
+                            choice = str(input(f"\n{infoC} Do you want to analyze this file anyway [y/N]?: "))
+                            if choice.lower() in ("y", "yes"):
+                                BasicAnalyzer(analyzeFile=args.file)
+                                sys.exit(0)
+                        except Exception:
+                            BasicAnalyzer(analyzeFile=args.file)
+                            sys.exit(0)
 
                 if args.archive:
                     # Because why not!

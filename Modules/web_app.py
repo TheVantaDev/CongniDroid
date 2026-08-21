@@ -29,7 +29,7 @@ REPORTS_ROOT = BASE_DIR / "sc0pe_reports"
 REPORTS_MAIN_DIR = REPORTS_ROOT / "analysis"
 REPORTS_AI_DIR = REPORTS_ROOT / "ai"
 REPORTS_VT_DIR = REPORTS_ROOT / "virustotal"
-MAX_UPLOAD_MB = 48  # Keep below Qu1cksc0pe large-file interactive prompt threshold.
+MAX_UPLOAD_MB = 250  # Allow large APKs up to 250MB
 ANALYSIS_TIMEOUT_SECONDS = 900
 MAX_JOB_HISTORY = 150
 MAX_PANEL_ITEMS = 240
@@ -269,11 +269,46 @@ def _load_report_for_job(job: dict) -> dict:
     try:
         report_data = json.loads(resolved.read_text(encoding="utf-8"))
         
-        # Override heuristic score with new external risk report if it exists
-        risk_report_path = resolved.parent / "sc0pe_risk_report.json"
-        if risk_report_path.exists():
-            risk_data = json.loads(risk_report_path.read_text(encoding="utf-8"))
-            report_data["heuristic_score"] = risk_data
+        # Always compute dynamic risk score using v3 engine (force-reload to bypass module cache)
+        try:
+            import importlib
+            import types
+            sys.path.insert(0, str(BASE_DIR))
+            rs_spec = importlib.util.spec_from_file_location(
+                "risk_score", str(BASE_DIR / "risk_score.py")
+            )
+            rs_mod = importlib.util.module_from_spec(rs_spec)
+            rs_spec.loader.exec_module(rs_mod)
+            result = rs_mod.calculate_risk_score(report_data)
+            final_score, heur_score, vt_score = result[0], result[1], result[2]
+            triggered, combos, frameworks, details = result[3], result[4], result[5], result[6]
+            report_data["heuristic_score"] = {
+                "package_name": report_data.get("package_name"),
+                "app_name": report_data.get("app_name"),
+                "final_score": final_score,
+                "heuristic_score": final_score,
+                "static_heuristic": heur_score,
+                "vt_score": vt_score,
+                "risk_label": rs_mod.risk_label(final_score),
+                "vt_contribution": details.get("vt_contribution", "NONE"),
+                "vt_threat_type": details.get("vt_threat_type", ""),
+                "vt_threat_family": details.get("vt_threat_family", ""),
+                "vt_detection_ratio": details.get("vt_detection_ratio", "N/A"),
+                "detected_frameworks": frameworks,
+                "scoring_details": details,
+                "triggered_rules": [
+                    {"name": r["name"], "weight": r["effective_weight"], "desc": r["desc"]}
+                    for r in triggered
+                ],
+                "triggered_combinations": [
+                    {"name": c["name"], "bonus": c["effective_bonus"], "desc": c["desc"]}
+                    for c in combos
+                ],
+            }
+        except Exception as _score_err:
+            app.logger.warning("risk_score calculation failed: %s", _score_err)
+
+
             
     except Exception as exc:  # noqa: BLE001
         out["report_load_error"] = f"Report parse error: {exc}"
@@ -1653,6 +1688,21 @@ def execute_preset(sample_path: Path, preset: AnalysisPreset, enable_ai: bool) -
     stored_report_path = _store_generated_report(report_path, bucket="main")
     stored_ai_report_path = _store_generated_report(ai_report_path, bucket="ai")
     stored_dyn_report_path = _store_generated_report(dyn_report_path, bucket="main")
+
+    if stored_report_path:
+        risk_src = REPORTS_ROOT / "sc0pe_risk_report.json"
+        if not risk_src.exists():
+            risk_src = BASE_DIR / "sc0pe_risk_report.json"
+        if risk_src.exists():
+            stored_path_obj = Path(stored_report_path)
+            if stored_path_obj.name.startswith("sc0pe_android_report"):
+                target_risk_name = stored_path_obj.name.replace("sc0pe_android_report", "sc0pe_risk_report")
+                target_risk_path = stored_path_obj.parent / target_risk_name
+                try:
+                    shutil.move(str(risk_src), str(target_risk_path))
+                except Exception:
+                    pass
+
 
     log_output = "\n".join(
         part for part in (_to_text(completed.stdout).strip(), _to_text(completed.stderr).strip()) if part

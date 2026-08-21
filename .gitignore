@@ -1,15 +1,34 @@
-# ── Large binary files (excluded from repo) ──────────────
+# ── Large binary files & ML models (excluded from repo) ──────────────
 frida-server
 frida-server.xz
 frida-server-*
 *.apk
-sc0pe_android_report.json
-sc0pe_ai_report.json
-sc0pe_risk_report.json
+catboost_malware_model.cbm
+xgb_qu1cksc0pe_model.json
+qu1cksc0pe_feature_names.json
+*.cbm
+*_model.json
+*_model.cbm
+*_feature_names.json
+
+# Extracted analysis directories & outputs
 sc0pe_reports/
 webui_uploads/
-temp.txt
+shared_prefs/
+files/
+knowledge_base/
 NativeLibs_extracted/
+temp.txt
+test_catboost.py
+test_xgb.py
+
+# OS and Editor junk
+.DS_Store
+.DS_Store?
+._*
+desktop.ini
+Thumbs.db
+
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -84,7 +103,9 @@ sc0pe_reports/
 # (Web UI / MCP server archive their copies into sc0pe_reports/ instead,
 # already covered above; these are the loose files a plain
 # `python qu1cksc0pe.py --file ... --report` run leaves behind)
-sc0pe_*_report.json
+sc0pe_*.json
+sc0pe-*.json
+sc0pe_*
 sc0pe_process-*.json
 qu1cksc0pe_memory_dump_*.bin
 temp.txt

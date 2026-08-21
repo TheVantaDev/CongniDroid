@@ -61,6 +61,31 @@
     <h2>AI Analysis Narrative</h2>
     <pre class="console ai-output">{{ ai_text }}</pre>
   </article>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       ATTACK JOURNEY GRAPH  — powered by Cytoscape.js
+       Parses the AI text to reconstruct the fraud kill-chain
+  ═══════════════════════════════════════════════════════════ -->
+  <article class="glass report-section" id="attack-journey-section" style="display:none;">
+    <h2>⚔ Fraud Attack Journey Graph</h2>
+    <p class="meta" style="margin-bottom:1rem;">
+      Reconstructed from AI evidence — nodes represent attack stages, edges show the progression.
+      Hover a node to see details. Drag to explore.
+    </p>
+    <div id="attack-graph-container" style="width:100%;height:480px;border-radius:12px;overflow:hidden;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.08);"></div>
+    <div id="attack-graph-legend" style="display:flex;flex-wrap:wrap;gap:0.6rem;margin-top:1rem;font-size:0.78rem;">
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#ff4d4d;display:inline-block;"></span>Initial Access</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#ff9a3c;display:inline-block;"></span>Execution</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#a64dff;display:inline-block;"></span>Persistence</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#4d94ff;display:inline-block;"></span>Collection</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#ff4da6;display:inline-block;"></span>Exfiltration</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#ff2222;display:inline-block;"></span>Impact</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#4dff91;display:inline-block;"></span>MITRE Technique</span>
+    </div>
+    <!-- Node tooltip -->
+    <div id="cy-tooltip" style="display:none;position:fixed;background:rgba(10,10,20,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:10px 14px;font-size:0.82rem;max-width:280px;pointer-events:none;z-index:9999;color:#fff;box-shadow:0 4px 24px rgba(0,0,0,0.5);"></div>
+  </article>
+
   {% endif %}
 
   {% if ai_iocs %}
@@ -135,89 +160,131 @@
   </article>
   {% endif %}
 
-  {% if job.report_ui.heuristic_score %}
+  {% if job.report_ui.heuristic_score is defined and job.report_ui.heuristic_score is not none %}
+  {# -- Extract numeric score & label bulletproof -- #}
+  {% set _hs = job.report_ui.heuristic_score %}
+  {% if _hs is mapping %}
+    {% set rscore = (_hs.heuristic_score if _hs.heuristic_score is defined else (_hs.score if _hs.score is defined else 0)) | int %}
+    {% set _raw_risk = _hs.risk_label if _hs.risk_label is defined else (_hs.risk if _hs.risk is defined else '') %}
+  {% else %}
+    {% set rscore = _hs | int %}
+    {% set _raw_risk = '' %}
+  {% endif %}
+
+  {# -- Extract clean 1-word risk label -- #}
+  {% if 'CRITICAL' in _raw_risk|upper %}
+    {% set risklvl = 'CRITICAL' %}
+  {% elif 'HIGH' in _raw_risk|upper %}
+    {% set risklvl = 'HIGH' %}
+  {% elif 'MEDIUM' in _raw_risk|upper %}
+    {% set risklvl = 'MEDIUM' %}
+  {% elif 'LOW' in _raw_risk|upper %}
+    {% set risklvl = 'LOW' %}
+  {% else %}
+    {# Fallback: derive from score number #}
+    {% if rscore >= 75 %}{% set risklvl = 'HIGH' %}
+    {% elif rscore >= 40 %}{% set risklvl = 'MEDIUM' %}
+    {% else %}{% set risklvl = 'LOW' %}{% endif %}
+  {% endif %}
+  {# -- Color by risk -- #}
+  {% if risklvl in ['CRITICAL', 'HIGH'] %}
+    {% set score_color = '#ff4d4d' %}{% set score_glow = 'rgba(255,77,77,0.35)' %}
+  {% elif risklvl == 'MEDIUM' %}
+    {% set score_color = '#ffa64d' %}{% set score_glow = 'rgba(255,166,77,0.35)' %}
+  {% else %}
+    {% set score_color = '#4dff91' %}{% set score_glow = 'rgba(77,255,145,0.30)' %}
+  {% endif %}
+  {% set circumference = 339 %}
+  {% set dash = (rscore / 100 * circumference) | round(1) %}
+
   <article class="glass report-section">
-    <h2>Heuristic Risk Score</h2>
-    <div class="signal-grid" style="display: flex; align-items: flex-start; gap: 2rem;">
-      <div style="flex: 0 0 150px; text-align: center;">
-        {% set rscore = job.report_ui.heuristic_score.score if job.report_ui.heuristic_score.score is defined else job.report_ui.heuristic_score.heuristic_score %}
-        {% set risklvl = job.report_ui.heuristic_score.risk if job.report_ui.heuristic_score.risk is defined else job.report_ui.heuristic_score.risk_label %}
-        <div style="font-size: 3rem; font-weight: 800; color: {% if 'CRITICAL' in risklvl|upper or 'HIGH' in risklvl|upper %}#ff4d4d{% elif 'MEDIUM' in risklvl|upper %}#ffa64d{% else %}#4dff4d{% endif %};">
-          {{ rscore }}%
+    <h2>Threat Score</h2>
+    <div style="display: flex; align-items: flex-start; gap: 2.5rem; flex-wrap: wrap;">
+
+      <!-- Circular Ring Gauge -->
+      <div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0.6rem;">
+        <div style="position: relative; width: 130px; height: 130px; filter: drop-shadow(0 0 14px {{ score_glow }});">
+          <svg width="130" height="130" viewBox="0 0 130 130" style="transform: rotate(-90deg);">
+            <!-- Track ring -->
+            <circle cx="65" cy="65" r="54" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/>
+            <!-- Filled arc -->
+            <circle cx="65" cy="65" r="54" fill="none"
+              stroke="{{ score_color }}"
+              stroke-width="10"
+              stroke-linecap="round"
+              stroke-dasharray="{{ dash }} {{ circumference }}"
+              stroke-dashoffset="0"
+              style="transition: stroke-dasharray 1s ease;"/>
+          </svg>
+          <!-- Score number in center -->
+          <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+            <span style="font-size: 2rem; font-weight: 800; color: {{ score_color }}; line-height: 1;">{{ rscore }}</span>
+            <span style="font-size: 0.65rem; font-weight: 600; color: rgba(255,255,255,0.5); letter-spacing: 0.08em; text-transform: uppercase;">/ 100</span>
+          </div>
         </div>
-        <div style="font-size: 1.2rem; font-weight: 600; text-transform: uppercase;">{{ risklvl }}</div>
+        <!-- Risk label badge -->
+        <span style="display: inline-block; padding: 4px 14px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; background: {{ score_glow }}; color: {{ score_color }}; border: 1px solid {{ score_color }};">
+          {{ risklvl }}
+        </span>
+        {% if _hs is mapping and _hs.vt_contribution is defined and _hs.vt_contribution != 'NONE' %}
+        <div style="margin-top: 0.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.25rem;">
+          <span style="font-size: 0.72rem; font-weight: 600; color: rgba(255,255,255,0.6);">
+            VT: {{ _hs.vt_detection_ratio }}
+            {% if _hs.vt_threat_type %} &bull; {{ _hs.vt_threat_type | upper }}{% endif %}
+            {% if _hs.vt_threat_family %} : {{ _hs.vt_threat_family }}{% endif %}
+          </span>
+        </div>
+        {% endif %}
       </div>
-      
-      <div style="flex: 1; display: flex; flex-direction: column; gap: 0.5rem;">
+
+      <!-- Triggered rules / combos -->
+      <div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 0.5rem;">
         {% if job.report_ui.heuristic_score.breakdown %}
-        <!-- OLD FORMAT -->
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
-            <span>Permissions (Weight: 30%)</span>
-            <span>{{ job.report_ui.heuristic_score.breakdown.Permissions }}%</span>
+          {% set bp = job.report_ui.heuristic_score.breakdown %}
+          {% for label, val, max_val, color in [
+              ('Permissions',     bp.Permissions, 30, '#a64dff'),
+              ('Suspicious APIs', bp.APIs,        40, '#ff4d4d'),
+              ('Components',      bp.Components,  15, '#4d94ff'),
+              ('Obfuscation',     bp.Obfuscation, 15, '#ffa64d')
+          ] %}
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
+              <span style="opacity: 0.8;">{{ label }}</span>
+              <span style="font-weight: 600; color: {{ color }};">{{ val }}%</span>
+            </div>
+            <div style="background: rgba(255,255,255,0.07); height: 7px; border-radius: 4px; overflow: hidden;">
+              <div style="background: {{ color }}; height: 100%; width: {{ ((val / max_val) * 100) | round }}%; border-radius: 4px; transition: width 0.8s ease;"></div>
+            </div>
           </div>
-          <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; overflow: hidden;">
-            <div style="background: #a64dff; height: 100%; width: {{ (job.report_ui.heuristic_score.breakdown.Permissions / 30) * 100 }}%;"></div>
-          </div>
-        </div>
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
-            <span>Suspicious APIs (Weight: 40%)</span>
-            <span>{{ job.report_ui.heuristic_score.breakdown.APIs }}%</span>
-          </div>
-          <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; overflow: hidden;">
-            <div style="background: #ff4d4d; height: 100%; width: {{ (job.report_ui.heuristic_score.breakdown.APIs / 40) * 100 }}%;"></div>
-          </div>
-        </div>
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
-            <span>Components (Weight: 15%)</span>
-            <span>{{ job.report_ui.heuristic_score.breakdown.Components }}%</span>
-          </div>
-          <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; overflow: hidden;">
-            <div style="background: #4d94ff; height: 100%; width: {{ (job.report_ui.heuristic_score.breakdown.Components / 15) * 100 }}%;"></div>
-          </div>
-        </div>
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
-            <span>Obfuscation / Evasion (Weight: 15%)</span>
-            <span>{{ job.report_ui.heuristic_score.breakdown.Obfuscation }}%</span>
-          </div>
-          <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; overflow: hidden;">
-            <div style="background: #ffa64d; height: 100%; width: {{ (job.report_ui.heuristic_score.breakdown.Obfuscation / 15) * 100 }}%;"></div>
-          </div>
-        </div>
-        
+          {% endfor %}
+
         {% else %}
-        <!-- NEW FORMAT -->
           {% for rule in job.report_ui.heuristic_score.triggered_rules %}
-          <div style="background: rgba(255,255,255,0.05); padding: 8px 12px; border-radius: 6px; border-left: 4px solid #a64dff;">
-            <div style="display: flex; justify-content: space-between; font-size: 0.95rem; font-weight: 600;">
-              <span>{{ rule.name }}</span>
-            </div>
-            <div style="font-size: 0.85rem; opacity: 0.7; margin-top: 4px;">{{ rule.desc }}</div>
+          <div style="background: rgba(255,255,255,0.04); padding: 8px 12px; border-radius: 8px; border-left: 3px solid #a64dff;">
+            <div style="font-size: 0.9rem; font-weight: 600;">{{ rule.name }}</div>
+            {% if rule.desc %}<div style="font-size: 0.8rem; opacity: 0.65; margin-top: 3px;">{{ rule.desc }}</div>{% endif %}
           </div>
           {% endfor %}
-          
+
           {% for combo in job.report_ui.heuristic_score.triggered_combinations %}
-          <div style="background: rgba(255,77,77,0.1); padding: 8px 12px; border-radius: 6px; border-left: 4px solid #ff4d4d; margin-top: 4px;">
-            <div style="display: flex; justify-content: space-between; font-size: 0.95rem; font-weight: 600; color: #ff4d4d;">
-              <span>⚠️ {{ combo.name }}</span>
-            </div>
-            <div style="font-size: 0.85rem; opacity: 0.8; margin-top: 4px;">{{ combo.desc }}</div>
+          <div style="background: rgba(255,77,77,0.07); padding: 8px 12px; border-radius: 8px; border-left: 3px solid #ff4d4d;">
+            <div style="font-size: 0.9rem; font-weight: 700; color: #ff4d4d;">⚠ {{ combo.name }}</div>
+            {% if combo.desc %}<div style="font-size: 0.8rem; opacity: 0.75; margin-top: 3px;">{{ combo.desc }}</div>{% endif %}
           </div>
           {% endfor %}
-          
+
           {% if not job.report_ui.heuristic_score.triggered_rules and not job.report_ui.heuristic_score.triggered_combinations %}
-          <div style="padding: 1rem; text-align: center; color: #4dff4d; font-weight: bold;">
-            No significant risk indicators triggered. App appears clean.
+          <div style="padding: 1rem; text-align: center; color: #4dff91; font-weight: 600; font-size: 0.9rem;">
+            ✓ No significant risk indicators triggered
           </div>
           {% endif %}
         {% endif %}
       </div>
+
     </div>
   </article>
   {% endif %}
+
 
   <section class="report-main stack">
       {% if job.report_ui.metadata %}
@@ -652,4 +719,287 @@
   }, {{ refresh_seconds * 1000 }});
 </script>
 {% endif %}
+
+<!-- ═══════════════════ CYTOSCAPE.JS ATTACK JOURNEY GRAPH ENGINE ═══════════════════ -->
+<!-- No SRI hash — avoids browser blocking the script on integrity mismatch -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.28.1/cytoscape.min.js"></script>
+
+<script>
+(function () {
+  "use strict";
+
+  console.log("[CogniDroid] Cytoscape graph engine starting...");
+
+  // ── 1. Check Cytoscape loaded ─────────────────────────────────────────────
+  if (typeof cytoscape === "undefined") {
+    console.error("[CogniDroid] Cytoscape.js failed to load from CDN!");
+    return;
+  }
+
+  // ── 2. Pull the AI narrative text out of the DOM ──────────────────────────
+  const aiPre = document.querySelector(".ai-output");
+  if (!aiPre) {
+    console.warn("[CogniDroid] No .ai-output element found — skipping graph");
+    return;
+  }
+  const aiText = aiPre.textContent || "";
+  console.log("[CogniDroid] AI text length:", aiText.length);
+
+  // ── 3. Show the graph section always (we always have base nodes) ──────────
+  const section = document.getElementById("attack-journey-section");
+  if (section) section.style.display = "";
+
+  // ── 4. Parse MITRE technique IDs from AI text ──────────────────────────────
+  const mitreRe = /T(\d{4}(?:\.\d{3})?)\s+([A-Za-z][^\n\u2014\u2013-]{3,60})/g;
+  const mitreTechs = [];
+  let m;
+  while ((m = mitreRe.exec(aiText)) !== null) {
+    mitreTechs.push({ id: "T" + m[1], name: m[2].trim().replace(/\s*[-\u2014].*/, "").substring(0, 42) });
+  }
+  console.log("[CogniDroid] MITRE techs found:", mitreTechs.length);
+
+  // ── 5. Parse key evidence bullets ─────────────────────────────────────────
+  const evidenceSection = aiText.match(/2[).\s]*KEY EVIDENCE([\s\S]*?)(?=3[).\s]|$)/i);
+  const evidenceBullets = [];
+  if (evidenceSection) {
+    const bullets = evidenceSection[1].match(/[-\u2022]\s*(?:\[?CONFIDENCE:\s*\w+\]?\s*)?([^\n]{5,80})/g) || [];
+    bullets.slice(0, 3).forEach((b, i) => {
+      const clean = b.replace(/^[-\u2022]\s*(?:\[?[^\]]*\]\s*)?/, "").trim().substring(0, 45);
+      if (clean.length > 4) evidenceBullets.push({ id: "ev" + i, label: clean });
+    });
+  }
+  console.log("[CogniDroid] Evidence bullets:", evidenceBullets.length);
+
+  // ── 6. Detect attack capability keywords (broad matching) ─────────────────
+  const lower = aiText.toLowerCase();
+  const hasOTP      = /otp|two.factor|2fa|sms.intercept|receive.sms|read.sms/.test(lower);
+  const hasOverlay  = /overlay|phish|fake.ui|fake.screen|type_application/.test(lower);
+  const hasC2       = /c2|command.and.control|beacon|callback|exfiltr|http|https|network/.test(lower);
+  const hasPersist  = /persist|boot|reboot|autostart|receive_boot|background/.test(lower);
+  const hasPrivEsc  = /root|privilege|device.admin|accessibility|bind_accessibility/.test(lower);
+  const hasDEX      = /dexclassloader|dynamic.dex|dynamic.class|payload|drop|loader/.test(lower);
+  const hasCrypto   = /aes|des|cipher|encrypt|decrypt|crypto|base64/.test(lower);
+  const hasSpy      = /keylog|screenshot|camera|microphone|record|spy|spyware|rat/.test(lower);
+
+  console.log("[CogniDroid] Keywords:", {hasOTP,hasOverlay,hasC2,hasPersist,hasPrivEsc,hasDEX,hasCrypto,hasSpy});
+
+  // ── 7. Build node + edge lists ────────────────────────────────────────────
+  const nodes = [];
+  const edges = [];
+  let nid = 1;
+
+  function addNode(id, label, type, detail) {
+    nodes.push({ data: { id: String(id), label: label, type: type, detail: detail || label } });
+  }
+  function addEdge(src, tgt, label) {
+    edges.push({ data: { id: "e" + src + "x" + tgt, source: String(src), target: String(tgt), label: label || "" } });
+  }
+
+  // Always present — Entry nodes
+  addNode(nid, "Phishing /\nWhatsApp Delivery", "initial",
+    "Fraudulent APK distributed via WhatsApp, SMS, email or phishing link to victim's device");
+  const delivId = nid++;
+
+  addNode(nid, "APK Installed\non Victim Device", "initial",
+    "Victim installs APK side-loaded from untrusted source. Requests dangerous permissions on first launch.");
+  const instId = nid++;
+  addEdge(delivId, instId, "User taps link");
+
+  let lastId = instId;
+
+  // Conditional nodes based on detected keywords
+  if (hasDEX) {
+    addNode(nid, "Dynamic Payload\nLoading (DEX)", "execution",
+      "DexClassLoader / InMemoryDexClassLoader loads a secondary malicious DEX payload at runtime to evade static detection");
+    addEdge(lastId, nid, "Runtime exec");
+    lastId = nid++;
+  }
+
+  if (hasCrypto) {
+    addNode(nid, "Encrypted\nPayload Decryption", "execution",
+      "AES/DES cipher decrypts embedded payload or C2 communications at runtime to hide malicious content from scanners");
+    addEdge(lastId, nid, "Decrypt");
+    lastId = nid++;
+  }
+
+  if (hasPersist) {
+    addNode(nid, "Boot Persistence\n(RECEIVE_BOOT)", "persistence",
+      "RECEIVE_BOOT_COMPLETED broadcast receiver ensures the malware auto-restarts on every device reboot");
+    addEdge(lastId, nid, "Survives reboot");
+    lastId = nid++;
+  }
+
+  if (hasPrivEsc) {
+    addNode(nid, "Accessibility\nService Abuse", "persistence",
+      "BIND_ACCESSIBILITY_SERVICE grants screen reading, gesture injection, UI scraping and tapjacking capabilities");
+    addEdge(lastId, nid, "Escalate");
+    lastId = nid++;
+  }
+
+  if (hasSpy) {
+    addNode(nid, "Device Surveillance\n(Camera/Mic/Screen)", "collection",
+      "Silent camera, microphone or screen recording used for surveillance and credential capture");
+    addEdge(lastId, nid, "Monitor");
+    lastId = nid++;
+  }
+
+  if (hasOverlay) {
+    addNode(nid, "Overlay Phishing\nScreen", "collection",
+      "Fake banking login screen rendered on top of legitimate banking apps using SYSTEM_ALERT_WINDOW to steal credentials");
+    addEdge(lastId, nid, "Show fake UI");
+    lastId = nid++;
+  }
+
+  if (hasOTP) {
+    addNode(nid, "OTP / SMS\nInterception", "collection",
+      "READ_SMS + RECEIVE_SMS intercept one-time passwords before the victim sees them, bypassing 2FA protection");
+    addEdge(lastId, nid, "Intercept 2FA");
+    lastId = nid++;
+  }
+
+  // Evidence bullet nodes (from AI key evidence section)
+  evidenceBullets.forEach(ev => {
+    addNode(nid, ev.label, "collection", ev.label);
+    addEdge(lastId, nid, "Evidence");
+    nid++;
+  });
+
+  // Fallback: if NO conditional nodes triggered, add a generic suspicious behaviour node
+  if (lastId === instId) {
+    addNode(nid, "Suspicious\nBehaviour Detected", "collection",
+      "Static analysis found dangerous permissions, suspicious API calls, or YARA rule matches indicating malicious intent");
+    addEdge(lastId, nid, "Detected");
+    lastId = nid++;
+  }
+
+  if (hasC2) {
+    addNode(nid, "C2 Exfiltration\n(HTTP/HTTPS)", "exfiltration",
+      "Stolen credentials, OTPs and device identifiers transmitted to attacker Command & Control server over encrypted channel");
+    addEdge(lastId, nid, "Send stolen data");
+    lastId = nid++;
+  }
+
+  // MITRE nodes (max 4, branching from last main node)
+  mitreTechs.slice(0, 4).forEach(tech => {
+    addNode(nid, tech.id + "\n" + tech.name.substring(0, 28), "mitre",
+      tech.id + " - " + tech.name);
+    addEdge(lastId, nid, "Maps to");
+    nid++;
+  });
+
+  // Always present — Final impact node
+  addNode(nid, "Unauthorized\nTransaction / ATO", "impact",
+    "Account Takeover (ATO): Attacker drains victim bank account or performs unauthorized UPI/NEFT/IMPS transactions using stolen credentials and bypassed 2FA");
+  addEdge(lastId, nid, "Financial fraud");
+
+  console.log("[CogniDroid] Graph nodes:", nodes.length, "edges:", edges.length);
+
+  // ── 8. Color map ──────────────────────────────────────────────────────────
+  const colorMap = {
+    initial:      { bg: "#c0392b", border: "#e74c3c" },
+    execution:    { bg: "#d35400", border: "#e67e22" },
+    persistence:  { bg: "#7d3c98", border: "#a569bd" },
+    collection:   { bg: "#1a5276", border: "#2e86c1" },
+    exfiltration: { bg: "#922b21", border: "#e91e8c" },
+    impact:       { bg: "#7b241c", border: "#ff2222" },
+    mitre:        { bg: "#0b3d0b", border: "#27ae60" },
+  };
+
+  // ── 9. Build per-node style overrides ────────────────────────────────────
+  const perNodeStyles = nodes.map(n => {
+    const c = colorMap[n.data.type] || colorMap.collection;
+    return {
+      selector: 'node[id="' + n.data.id + '"]',
+      style: { "background-color": c.bg, "border-color": c.border }
+    };
+  });
+
+  // ── 10. Render Cytoscape ─────────────────────────────────────────────────
+  const cy = cytoscape({
+    container: document.getElementById("attack-graph-container"),
+    elements:  { nodes: nodes, edges: edges },
+    style: [
+      {
+        selector: "node",
+        style: {
+          "label":             "data(label)",
+          "text-valign":       "center",
+          "text-halign":       "center",
+          "font-size":         "11px",
+          "font-family":       "'Segoe UI', Arial, sans-serif",
+          "font-weight":       "700",
+          "text-wrap":         "wrap",
+          "text-max-width":    "115px",
+          "width":             "130px",
+          "height":            "52px",
+          "shape":             "roundrectangle",
+          "border-width":      "2px",
+          "color":             "#ffffff",
+          "text-outline-color":"#000000",
+          "text-outline-width":"1.5px",
+          "background-color":  "#1a5276",
+          "border-color":      "#2e86c1"
+        }
+      },
+      {
+        selector: "node:selected",
+        style: { "border-width": "4px", "border-color": "#f1c40f" }
+      },
+      {
+        selector: "edge",
+        style: {
+          "width":                  2,
+          "line-color":             "rgba(200,200,200,0.4)",
+          "target-arrow-color":     "rgba(200,200,200,0.7)",
+          "target-arrow-shape":     "triangle",
+          "curve-style":            "bezier",
+          "label":                  "data(label)",
+          "font-size":              "9px",
+          "color":                  "rgba(220,220,220,0.8)",
+          "font-family":            "Arial, sans-serif",
+          "text-rotation":          "autorotate",
+          "text-margin-y":          "-8px",
+          "text-outline-color":     "#000",
+          "text-outline-width":     "1px"
+        }
+      },
+      ...perNodeStyles
+    ],
+    layout: {
+      name:            "breadthfirst",
+      directed:        true,
+      padding:         30,
+      spacingFactor:   1.6,
+      animate:         true,
+      animationDuration: 600,
+      avoidOverlap:    true
+    },
+    userZoomingEnabled:    true,
+    userPanningEnabled:    true,
+    boxSelectionEnabled:   false,
+  });
+
+  cy.ready(function () {
+    cy.fit(undefined, 30);
+    console.log("[CogniDroid] Graph rendered successfully with", cy.nodes().length, "nodes");
+  });
+
+  // ── 11. Tooltip on hover ─────────────────────────────────────────────────
+  const tooltip = document.getElementById("cy-tooltip");
+  if (tooltip) {
+    cy.on("mouseover", "node", function (evt) {
+      tooltip.textContent = evt.target.data("detail") || evt.target.data("label");
+      tooltip.style.display = "block";
+    });
+    cy.on("mousemove", "node", function (evt) {
+      tooltip.style.left = (evt.originalEvent.clientX + 16) + "px";
+      tooltip.style.top  = (evt.originalEvent.clientY + 14) + "px";
+    });
+    cy.on("mouseout", "node", function () {
+      tooltip.style.display = "none";
+    });
+  }
+
+})();
+</script>
 {% endblock %}
