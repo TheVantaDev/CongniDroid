@@ -1,73 +1,358 @@
-# Qu1cksc0pe
-<a href="https://www.buymeacoffee.com/cyb3rmx"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" height="40px"></a><br><br>
-<img src="https://img.shields.io/badge/-Linux-black?style=for-the-badge&logo=Linux&logoColor=white"> <img src="https://img.shields.io/badge/-Python-black?style=for-the-badge&logo=python&logoColor=white"> <img src="https://img.shields.io/badge/-Terminal-black?style=for-the-badge&logo=GNU%20Bash&logoColor=white"> <img src="https://img.shields.io/badge/-GPL%203.0-black?style=for-the-badge&Color=white">
+# CogniDroid 🚀
+### Advanced AI-Powered Android & Multi-Platform Malware Analysis, ML Classification & Dynamic Threat Intelligence Framework
+
 <p align="center">
-    <img width="400" src="https://user-images.githubusercontent.com/42123683/216772963-0b035e5a-c9db-4a6e-ac32-ebca22921405.png" alt="logo">
+  <a href="https://github.com/CogniDroid/CogniDroid"><img src="https://img.shields.io/badge/Platform-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-blue?style=for-the-badge&logo=android"></a>
+  <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10+-black?style=for-the-badge&logo=python"></a>
+  <a href="https://catboost.ai"><img src="https://img.shields.io/badge/ML%20Engine-CatBoost%20%2B%20XGBoost-orange?style=for-the-badge"></a>
+  <a href="https://frida.re"><img src="https://img.shields.io/badge/Instrumentation-Frida%20%2B%20ADB-red?style=for-the-badge"></a>
+  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-Protocol%202.0-purple?style=for-the-badge"></a>
+  <a href="https://gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPL%203.0-green?style=for-the-badge"></a>
 </p>
-<br>All-in-One malware analysis tool for analyze many file types, from Windows binaries to E-Mail files.<br>
 
-*You can get*: 
-- What DLL files are used.
-- Functions and APIs.
-- Sections and segments.
-- URLs, IP addresses and emails.
-- Android permissions (Dangerous/Special/Info).
-- MITRE ATT&CK mappings (Windows + Linux static analysis).
-- File extensions and their names.
-- Embedded executables/exploits.
-<br><b>And so on...</b><br>
+---
 
-Qu1cksc0pe aims to get even more information about suspicious files and helps user realize what that file is capable of.
+## 📋 Table of Contents
+- [🌟 Executive Overview](#-executive-overview)
+- [📊 Supported File Types & Analysis Capabilities](#-supported-file-types--analysis-capabilities)
+- [🔬 Core Feature Deep Dive](#-core-feature-deep-dive)
+  - [1. Android & Multi-Platform Static Analysis](#1-android--multi-platform-static-analysis)
+  - [2. Automated Frida Dynamic Instrumentation & ADB Automation](#2-automated-frida-dynamic-instrumentation--adb-automation)
+  - [3. Dual Machine Learning Malware Classification Engine](#3-dual-machine-learning-malware-classification-engine)
+  - [4. CogniDroid Interactive Web UI (`webui`)](#4-cognidroid-interactive-web-ui-webui)
+  - [5. Model Context Protocol (MCP) Server](#5-model-context-protocol-mcp-server)
+  - [6. Multi-Provider AI Security Analyst](#6-multi-provider-ai-security-analyst)
+  - [7. RAG Knowledge Base & Threat Intel](#7-rag-knowledge-base--threat-intel)
+- [🏗️ System Architecture](#-system-architecture)
+- [🛠️ Complete Setup and Installation](#-complete-setup-and-installation)
+  - [Linux / macOS Installation](#linux--macos-installation)
+  - [Windows Setup (PowerShell)](#windows-setup-powershell)
+  - [Docker Deployment](#docker-deployment)
+- [🚀 Usage & CLI Command Reference](#-usage--cli-command-reference)
+  - [Launching Web UI](#launching-web-ui)
+  - [Static Triage & Analysis](#static-triage--analysis)
+  - [Dynamic Analysis Execution](#dynamic-analysis-execution)
+  - [Document & Macro Inspection](#document--macro-inspection)
+  - [Archive Analysis](#archive-analysis)
+  - [File Carving & Signature Checking](#file-carving--signature-checking)
+  - [Interactive Shell](#interactive-shell)
+- [🔌 MCP Server Setup & IDE Integration](#-mcp-server-setup--ide-integration)
+- [🔑 Key Initialization & API Management](#-key-initialization--api-management)
+- [⚙️ Complete Environment Variables Reference](#-complete-environment-variables-reference)
+- [📜 References & Credits](#-references--credits)
 
-# Qu1cksc0pe Can Analyze Currently
-| Files | Analysis Type |
-| :--- | :--- |
-| Windows Executables (.exe, .dll, .msi, .bin) | Static, Dynamic |
-| Linux Executables (.elf, .bin) | Static, Dynamic |
-| MacOS Executables (mach-o) | Static |
-| Android Files (.apk, .jar, .dex) | Static, Dynamic(for now .apk only) |
-| Golang Binaries (Linux) | Static |
-| Document Files | Static |
-| VBScript/VBA Family (.vbs, .vbe, .vba, .vb, .bas, .cls, .frm) | Static (`--docs`) |
-| HTML Documents (.html, .htm) | Static (`--analyze`) |
-| JavaScript (.js) | Static (`--analyze`) |
-| HTA / HTML Application (.hta) | Static (`--analyze`) |
-| Windows Batch Scripts (.bat, .cmd) | Static (`--analyze`) |
-| Windows Shortcut (.lnk) | Static (`--analyze`) |
-| Archive Files (.zip, .rar, .ace) | Static |
-| PCAP Files (.pcap) | Static |
-| Powershell Scripts | Static |
-| E-Mail Files (.eml) | Static |
+---
 
-# MCP Server
-Qu1cksc0pe ships an [MCP](https://modelcontextprotocol.io) server (`Modules/mcp_server.py`) that exposes its static-analysis features as tools for MCP-aware clients (Claude Code, Claude Desktop, etc.). It shells out to `qu1cksc0pe.py` the same way the Web UI does, so it needs no code changes to stay in sync with the CLI, and it only imports the `mcp` package itself at startup (the individual analyzers' own dependencies are only needed once a tool actually runs).
+## 🌟 Executive Overview
 
-Install the extra dependency (already included in `requirements.txt`):
-```bash
-pip install "mcp>=2.0.0"
+**CogniDroid** is a state-of-the-art, automated malware analysis, dynamic instrumentation, and threat intelligence framework. Engineered to handle complex modern malware strains—with a primary focus on Android banking trojans, spyware, and ransomware, as well as multi-platform binaries (Windows, Linux, macOS, Office documents, scripts)—CogniDroid bridges the gap between traditional static triage, dynamic behavioral instrumentation, machine learning classification, and AI security synthesis.
+
+CogniDroid integrates:
+1. **Automated Static Inspection**: Full JADX Android decompilation, Android Manifest parsing, permission threat risk categorization (`Dangerous`, `Special`, `Info`), YARA rule scanning, and MITRE ATT&CK technique extraction.
+2. **Dynamic Instrumentation Pipeline**: Real-time Frida hook injection (`sc0pe_android_enumeration.js`), automated ADB emulator management (`emulator-5554`), intent trigger generation, system call capture, and network socket monitoring.
+3. **Dual ML Classification Engine**: Simultaneous inference using pre-trained **CatBoost** (`catboost_malware_model.cbm`) and **XGBoost** (`xgb_qu1cksc0pe_model.json`) classifiers evaluated across a 104-feature behavioral feature matrix, combined with RiskInDroid risk scoring algorithms.
+4. **CogniDroid Modern Web UI**: Asynchronous job queue manager (`Modules/web_app.py`, Port `5055`), providing real-time visual progress, interactive risk score gauges, permission breakdown badges, IoC extractors, and report downloads.
+5. **Model Context Protocol (MCP) Server**: Full implementation of the Anthropic MCP specification (`Modules/mcp_server.py`), allowing AI agents (Claude Code, Cursor, Windsurf) to execute local static and dynamic triage tools natively.
+6. **Multi-Provider AI Security Analyst**: LLM-assisted report synthesis leveraging local models via Ollama or cloud models via Anthropic Claude, OpenAI, DeepSeek, Kimi (Moonshot), and Zhipu GLM.
+
+---
+
+## 📊 Supported File Types & Analysis Capabilities
+
+| File Category | Extensions / Formats | Supported Analysis Modes | Key Intelligence Extracted |
+| :--- | :--- | :--- | :--- |
+| **Android Applications** | `.apk`, `.dex`, `.jar` | Static, Dynamic (Frida+ADB), ML Scoring | Permissions, Intent Filters, JADX Source Patterns, Crypto Hooks, API Call Matrix, Risk Score |
+| **Windows Executables** | `.exe`, `.dll`, `.msi`, `.bin` | Static, Dynamic (Process Watch), YARA | Import/Export APIs, PE Sections, Embedded Payloads, Packers, MITRE ATT&CK Mapping |
+| **Linux Executables** | `.elf`, `.bin` | Static, Dynamic (Emulation/PID Watch) | Syscalls, ELF Headers, Mirai/Satori YARA rules, Dynamic Traces |
+| **macOS Binaries** | `Mach-O` | Static | Mach-O Headers, Load Commands, Persistence Hooks, Symbol Table |
+| **Document Files** | `.doc`, `.docx`, `.xls`, `.xlsx`, `.pdf`, `.one`, `.rtf` | Static (`--docs`) | Embedded VBA/XLM Macros, Malicious URLs, Exploit Payloads, AutoOpen Hooks |
+| **Scripts & Code** | `.vbs`, `.vbe`, `.vba`, `.bat`, `.cmd`, `.ps1`, `.js`, `.hta`, `.html` | Static (`--analyze`) | Obfuscated Strings, PowerShell B64 Payloads, Command Injection, Network Endpoints |
+| **Archive Files** | `.zip`, `.rar`, `.ace` | Static (`--archive`) | Archive Traversal, Encrypted Files Detection, High-Entropy File Extraction |
+| **Network Captures** | `.pcap` | Static | DNS Queries, HTTP Request Headers, IP Connections, Protocol Distribution |
+| **Email Files** | `.eml` | Static | Header Analysis, DNSBL Blacklist Checking, Attachment Extraction |
+
+---
+
+## 🔬 Core Feature Deep Dive
+
+### 1. Android & Multi-Platform Static Analysis
+- **Manifest & Permission Breakdown**: Analyzes `AndroidManifest.xml` to parse declared permissions, classifying each into:
+  - 🛑 `Dangerous`: `READ_SMS`, `SEND_SMS`, `RECORD_AUDIO`, `CAMERA`, `ACCESS_FINE_LOCATION`, `READ_CONTACTS`.
+  - ⚠️ `Special`: `SYSTEM_ALERT_WINDOW` (overlay attack vector), `BIND_ACCESSIBILITY_SERVICE` (keylogging & UI hijacking), `REQUEST_INSTALL_PACKAGES`.
+  - ℹ️ `Info`: Standard internet and network state permissions.
+- **Component Tracing**: Enumerates exported and private Activities, Services, Broadcast Receivers, and Content Providers.
+- **Decompilation & Pattern Matching**: Leverages JADX to decompile DEX bytecode into Java source, scanning for:
+  - Banking overlay patterns (fake login screens, accessibility hijacking).
+  - Command & Control (C2) communications (WebSocket, HTTP REST, Telegram bot APIs).
+  - Obfuscated string array decoders and reflection invocations.
+- **YARA Signature Scanning**: Built-in YARA rule engine scanning for known malware families:
+  - *Android*: Anubis, Joker, Marcher, Cerberus, Alien, Hydra, ERMAC, Crave, SaveMe, SMS-Thief.
+  - *Windows/Linux*: AgentTesla, AsyncRAT, Cobalt Strike, Emotet, Mirai, XMRig miners.
+
+### 2. Automated Frida Dynamic Instrumentation & ADB Automation
+- **Frida Hook Engine**: Inject custom JavaScript hooks (`Systems/Android/FridaScripts/sc0pe_android_enumeration.js`) into target application runtimes to intercept:
+  - Cryptographic operations (`javax.crypto.Cipher`, `MessageDigest`, AES/RSA keys and IVs).
+  - File system reads/writes and shared preference access (`SharedPreferences.Editor`).
+  - Dynamic class loading (`dalvik.system.DexClassLoader`, `PathClassLoader`).
+  - HTTP/HTTPS traffic payloads (`java.net.HttpURLConnection`, OkHttp3 clients).
+  - Telephony and SMS API calls (`SmsManager.sendTextMessage`, `TelephonyManager.getDeviceId`).
+- **ADB Emulator Automation**: Communicates directly with connected Android emulators (`emulator-5554` / `127.0.0.1:5555`):
+  - Automatically installs target APKs.
+  - Grants required runtime permissions via `adb shell pm grant`.
+  - Launches main activity and simulates user interaction (`monkey` event generation).
+  - Captures `logcat` buffer logs and extracts generated dynamic files from `/data/data/<package_name>/`.
+
+### 3. Dual Machine Learning Malware Classification Engine
+CogniDroid incorporates a dual ML classification architecture operating on a standardized 104-feature vector extracted from combined static and dynamic analysis artifacts:
+
+```
+                  ┌──────────────────────────────────────────┐
+                  │ 104-Feature Extraction Vector Building   │
+                  │ (Permissions, APIs, Source Patterns, etc)│
+                  └────────────────────┬─────────────────────┘
+                                       │
+                    ┌──────────────────┴──────────────────┐
+                    │                                     │
+                    ▼                                     ▼
+      ┌───────────────────────────┐         ┌───────────────────────────┐
+      │  CatBoost Classifier      │         │   XGBoost Classifier      │
+      │ (catboost_malware_model)  │         │ (xgb_qu1cksc0pe_model)    │
+      └─────────────┬─────────────┘         └─────────────┬─────────────┘
+                    │                                     │
+                    └──────────────────┬──────────────────┘
+                                       │
+                                       ▼
+                       ┌───────────────────────────────┐
+                       │  Aggregate RiskInDroid Score  │
+                       │  Malware Probability (%)     │
+                       └───────────────────────────────┘
 ```
 
-Launch it through the `--mcp` flag, same as every other Qu1cksc0pe command:
+- **CatBoost Model** (`catboost_malware_model.cbm`): Evaluates categorical permissions, activity class names, and source pattern occurrences to output a high-precision malware probability score.
+- **XGBoost Model** (`xgb_qu1cksc0pe_model.json`): Evaluates dense numerical feature matrices generated from static API matches and YARA hits.
+- **Feature Name Registry** (`qu1cksc0pe_feature_names.json`): Maintained feature mapping ensuring reproducible feature ordering across python environments.
+
+### 4. CogniDroid Interactive Web UI (`webui`)
+- **Asynchronous Architecture**: Built on Flask and multi-threaded worker pools (`Modules/web_app.py`), listening on port **5055** by default.
+- **Queue Manager**: Monitors background analysis jobs with full lifecycle states (`queued` -> `running` -> `completed` / `failed`).
+- **Visual Dashboard**:
+  - Radial risk gauges displaying ML probability percentages.
+  - Interactive permission cards with filter badges.
+  - Tabbed source code viewer for JADX decompiled files.
+  - Downloadable JSON analysis reports and PDF/AI summaries.
+
+### 5. Model Context Protocol (MCP) Server
+- **Server File**: `Modules/mcp_server.py`
+- **Supported Tools**:
+  - `analyze_file`: Performs full static & ML analysis on executables/APKs.
+  - `analyze_document`: Deep inspection of Office/PDF documents.
+  - `analyze_archive`: Traverses and inspects ZIP/RAR/ACE archives.
+  - `detect_packer`: Checks PE/ELF/APK files for packing/obfuscation.
+  - `detect_language`: Identifies binary compiler/language provenance.
+  - `extract_iocs`: Extracts domains, IPs, URLs, hashes, and emails.
+  - `check_resources`: Analyzes binary resources and embedded assets.
+  - `check_signatures`: Inspects digital signatures and file carving headers.
+  - `scan_hash`: Queries built-in malware hash database.
+  - `scan_virustotal`: Performs VirusTotal hash lookup.
+  - `configure_virustotal_api_key`: Sets VT API key.
+  - `configure_ai_api_key`: Configures cloud AI provider credentials.
+  - `update_hash_database`: Syncs local hash database.
+  - `list_supported_file_types`: Returns supported formats registry.
+
+### 6. Multi-Provider AI Security Analyst
+Analyzes raw JSON report data and crafts executive security summaries.
+
+| Provider | Flag / Env Selection | Required Configuration | Default Model |
+| :--- | :--- | :--- | :--- |
+| **Ollama (Default)** | `--ai` / `SC0PE_AI_PROVIDER=ollama` | Local Ollama running on `11434` | Configured in `multiple.conf` |
+| **Anthropic Claude** | `--ai_provider claude` | `ANTHROPIC_API_KEY` | `claude-haiku-4-5-20251001` |
+| **OpenAI** | `--ai_provider openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
+| **DeepSeek** | `--ai_provider deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| **Kimi (Moonshot)** | `--ai_provider kimi` | `MOONSHOT_API_KEY` | `moonshot-v1-8k` |
+| **Zhipu GLM** | `--ai_provider glm` | `ZHIPUAI_API_KEY` | `glm-4-flash` |
+
+### 7. RAG Knowledge Base & Threat Intel
+Located in `knowledge_base/`, containing curated security intelligence ingested during AI analysis:
+- **MITRE ATT&CK Mobile**: Comprehensive technique files (`t1412_capture_sms.txt`, `t1417_input_capture_accessibility.txt`, `t1461_lockscreen_bypass.txt`, `t1476_malicious_app_delivery.txt`, `t1638_adversary_in_the_middle.txt`).
+- **CAPEC Patterns**: Attack pattern descriptions (`capec_151_identity_spoofing.txt`, `capec_98_164_phishing.txt`, `mobile_banking_attack_patterns.txt`).
+- **CERT-In Advisories**: Threat advisories on Android banking malware campaigns operating in South Asia.
+- **Malware Intel**: Profiles on major banking trojan families (SOVA, Hydra, Godfather, Xenomorph, Anubis).
+
+---
+
+## 🏗️ System Architecture
+
+```
+                                  ┌───────────────────────────┐
+                                  │   User Interface Layer    │
+                                  │ (Web UI 5055 / CLI / MCP) │
+                                  └─────────────┬─────────────┘
+                                                │
+                                                ▼
+                                  ┌───────────────────────────┐
+                                  │     qu1cksc0pe Core       │
+                                  │    Orchestration Engine   │
+                                  └─────────────┬─────────────┘
+                                                │
+                 ┌──────────────────────────────┼──────────────────────────────┐
+                 │                              │                              │
+                 ▼                              ▼                              ▼
+   ┌──────────────────────────┐   ┌──────────────────────────┐   ┌──────────────────────────┐
+   │ Static Analysis Pipeline │   │ Dynamic Analysis Pipeline│   │   Knowledge Base RAG     │
+   │  • JADX Bytecode Parser  │   │  • ADB Device Controller │   │  • MITRE ATT&CK Mobile   │
+   │  • Manifest Risk Engine  │   │  • Frida Hook Injector   │   │  • CAPEC Threat Patterns │
+   │  • YARA Signature Engine │   │  • API / Crypto Tracing  │   │  • CERT-In Advisories    │
+   └─────────────┬────────────┘   └─────────────┬────────────┘   └─────────────┬────────────┘
+                 │                              │                              │
+                 └──────────────────────────────┼──────────────────────────────┘
+                                                │
+                                                ▼
+                                  ┌───────────────────────────┐
+                                  │ ML Malware Classification │
+                                  │  • CatBoost Classifier    │
+                                  │  • XGBoost Classifier     │
+                                  │  • RiskInDroid Calculator │
+                                  └─────────────┬─────────────┘
+                                                │
+                                                ▼
+                                  ┌───────────────────────────┐
+                                  │   AI Security Analyst     │
+                                  │ (Ollama / Claude / VT)    │
+                                  └───────────────────────────┘
+```
+
+---
+
+## 🛠️ Complete Setup and Installation
+
+### Linux / macOS Installation
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/CogniDroid/CogniDroid.git
+cd CogniDroid
+
+# 2. Create Python virtual environment
+python3 -m venv sc0pe_venv
+source sc0pe_venv/bin/activate
+
+# 3. Upgrade pip and set up dependencies
+pip install --upgrade pip
+bash setup.sh
+
+# 4. (Optional) Install global binary link
+python3 qu1cksc0pe.py --install
+```
+
+### Windows Setup (PowerShell)
+
+Execute in PowerShell (Run as Administrator):
+```powershell
+# Navigate to directory
+cd C:\Path\To\CogniDroid
+
+# Create virtual environment
+python -m venv sc0pe_venv
+.\sc0pe_venv\Scripts\Activate.ps1
+
+# Run Windows setup script
+.\setup.ps1
+```
+
+`setup.ps1` automatically installs required system binaries via Winget fallback (Python, 7-Zip, Sysinternals Strings EULA acceptance, JADX).
+
+### Docker Deployment
+
+```bash
+# Build Docker image
+docker build -t cognidroid .
+
+# Run static analysis container
+docker run -it --rm -v $(pwd):/data cognidroid:latest --file /data/sample.apk --analyze --report
+
+# Run Web UI in container
+docker run -d -p 5055:5055 -v $(pwd):/data cognidroid:latest --ui
+```
+
+---
+
+## 🚀 Usage & CLI Command Reference
+
+### Launching Web UI
+```bash
+python3 Modules/web_app.py
+# Or via entrypoint:
+python3 qu1cksc0pe.py --ui
+```
+Access dashboard at `http://127.0.0.1:5055`.
+
+### Static Triage & Analysis
+```bash
+# Perform standard static triage on executable or APK
+python3 qu1cksc0pe.py --file sample.apk --analyze
+
+# Perform analysis and generate JSON report
+python3 qu1cksc0pe.py --file sample.apk --analyze --report
+
+# Detailed report mode (preserves large resource fields)
+SC0PE_ANDROID_REPORT_DETAILED=1 python3 qu1cksc0pe.py --file sample.apk --analyze --report
+```
+
+### Dynamic Analysis Execution
+Ensure ADB device/emulator is connected:
+```bash
+# Verify ADB connection
+adb devices
+# Output: emulator-5554 device
+
+# Launch interactive dynamic watcher
+python3 qu1cksc0pe.py --watch
+```
+
+### Document & Macro Inspection
+```bash
+# Analyze Word, Excel, PDF, or OneNote documents
+python3 qu1cksc0pe.py --file malicious_doc.docx --docs
+
+# Analyze document with AI macro summary
+python3 qu1cksc0pe.py --file malicious_doc.docm --docs --ai
+```
+
+### Archive Analysis
+```bash
+# Analyze contents of ZIP, RAR, or ACE archive
+python3 qu1cksc0pe.py --file suspicious_archive.zip --archive --report
+```
+
+### File Carving & Signature Checking
+```bash
+# Check embedded PE/ELF signatures and extract carved payloads
+python3 qu1cksc0pe.py --file sample_with_dropped_payload --sigcheck
+```
+
+### Interactive Shell
+```bash
+python3 qu1cksc0pe.py --console
+```
+
+---
+
+## 🔌 MCP Server Setup & IDE Integration
+
+The MCP server exposes CogniDroid tools directly to AI coding assistants (Claude Code, Cursor, Windsurf).
+
+### Running Streamable HTTP Server (Persistent)
 ```bash
 python3 qu1cksc0pe.py --mcp
 ```
+Endpoint available at `http://127.0.0.1:8765/mcp`.
 
-**Transport defaults to `streamable-http`** (binds `127.0.0.1:8765/mcp`), so the server is a persistent process any number of clients can attach to and detach from independently -- run it once in its own terminal, point clients at `http://127.0.0.1:8765/mcp`. Override with:
-```bash
-SC0PE_MCP_TRANSPORT=stdio python3 qu1cksc0pe.py --mcp   # traditional one-client-per-process model
-```
-| Env var | Default | |
-| :--- | :--- | :--- |
-| `SC0PE_MCP_TRANSPORT` | `streamable-http` | `streamable-http`, `stdio`, or `sse`. |
-| `SC0PE_MCP_HOST` | `127.0.0.1` | Bind address for `streamable-http`/`sse`. |
-| `SC0PE_MCP_PORT` | `8765` | Bind port for `streamable-http`/`sse`. |
-| `SC0PE_MCP_HTTP_PATH` | `/mcp` | URL path for `streamable-http`. |
-
-A project-level `.mcp.json` is included so Claude Code picks the server up automatically for this repo. It pins `stdio` explicitly (via `env`), since Claude Code spawns and owns a fresh process per session rather than attaching to one you started yourself:
+### Stdio Configuration (`.mcp.json`)
+CogniDroid includes `.mcp.json` at the root directory:
 ```json
 {
   "mcpServers": {
-    "qu1cksc0pe": {
+    "cognidroid": {
       "command": "python3",
       "args": ["qu1cksc0pe.py", "--mcp"],
       "env": { "SC0PE_MCP_TRANSPORT": "stdio" }
@@ -75,353 +360,62 @@ A project-level `.mcp.json` is included so Claude Code picks the server up autom
   }
 }
 ```
-If `python3` on your `PATH` isn't the interpreter with Qu1cksc0pe's dependencies installed (common on Windows, or with multiple Python installs), change `command` to the full path of the right `python`/`python.exe`, or run `python3 -c "import mcp"` first to check.
 
-**Tools:** `analyze_file`, `analyze_document`, `analyze_archive`, `detect_packer`, `detect_language`, `extract_iocs`, `check_resources`, `check_signatures`, `scan_hash`, `scan_virustotal`, `configure_virustotal_api_key`, `configure_ai_api_key`, `update_hash_database`, `list_supported_file_types`. Each tool validates its input file/folder locally (rejecting files >= 50MB, since the CLI would otherwise prompt interactively) before invoking the CLI, and returns the resulting JSON report(s) plus captured console output. Interactive-only features (`--watch` dynamic analysis, `--ui`, `--install`) are intentionally not exposed as tools.
+---
 
-The five analysis tools that support `ai=True` also take an `ai_provider` argument (`"auto"`/`"ollama"` (default, local), `"claude"`, `"openai"`, `"deepseek"`, `"kimi"`, or `"glm"`) -- see [AI Analysis Providers](#ai-analysis-providers) below. Configure a cloud key first with `configure_ai_api_key(provider="claude", api_key="...")` (or whichever provider).
+## 🔑 Key Initialization & API Management
 
-**Logs:** every tool call and CLI dispatch (command, duration, exit code, reports collected) is logged to stderr and to `sc0pe_reports/mcp/mcp_server.log`. Set `SC0PE_MCP_LOG_LEVEL=DEBUG` for full stderr output too, or `SC0PE_MCP_LOG_FILE=0` to disable the file sink.
+Configure cloud API keys for VirusTotal and AI analysis providers:
 
-# AI Analysis Providers
-`--ai` (and the MCP tools' `ai=True`) summarizes a generated report with an LLM. Ollama (local) is the default; five cloud backends are also supported.
+```bash
+# Launch interactive key manager
+python3 qu1cksc0pe.py --key_init
+```
 
-| Provider | Flag/value | Env var |
+Prompt selection menu:
+1. VirusTotal API Key
+2. Claude (Anthropic) API Key
+3. OpenAI API Key
+4. DeepSeek API Key
+5. Kimi (Moonshot AI) API Key
+6. GLM (Zhipu AI) API Key
+
+Single-provider command line override:
+```bash
+python3 qu1cksc0pe.py --key_init --key_provider claude
+```
+
+---
+
+## ⚙️ Complete Environment Variables Reference
+
+| Environment Variable | Default | Function & Purpose |
 | :--- | :--- | :--- |
-| Ollama (default) | `auto` or `ollama` | `OLLAMA_HOST` |
-| Claude (Anthropic) | `claude` | `ANTHROPIC_API_KEY` |
-| OpenAI | `openai` | `OPENAI_API_KEY` |
-| DeepSeek | `deepseek` | `DEEPSEEK_API_KEY` |
-| Kimi (Moonshot AI) | `kimi` | `MOONSHOT_API_KEY` |
-| GLM (Zhipu AI) | `glm` | `ZHIPUAI_API_KEY` |
-
-Ollama needs no key -- install Ollama and select the model via `[Ollama] model` in `Systems/Multiple/multiple.conf`. For a cloud provider, either set its env var above, or save a key through the interactive key manager:
-```bash
-python qu1cksc0pe.py --key_init
-# >>> Qu1cksc0pe API Key Manager
-#   1) VirusTotal
-#   2) Claude (Anthropic)
-#   3) OpenAI
-#   4) DeepSeek
-#   5) Kimi (Moonshot AI)
-#   6) GLM (Zhipu AI)
-#   0) Exit
-```
-`--key_init --key_provider <name>` (e.g. `--key_provider claude`) skips the menu and prompts for just that one key -- useful for scripts (this is what the MCP server's `configure_ai_api_key`/`configure_virustotal_api_key` tools do under the hood).
-
-```bash
-# Explicit provider selection (auto/ollama is the default -- no flag needed for local analysis)
-python qu1cksc0pe.py --file suspicious_file --analyze --ai --ai_provider claude
-```
-
-The default (`auto`/unset) is unchanged from prior versions: Ollama, falling back to a heuristic summary if it's unavailable. Cloud providers are strictly opt-in -- report data is only sent off-machine if you explicitly pass `--ai_provider <name>` or set `SC0PE_AI_PROVIDER`. See the [Environment Variables](#environment-variables) table for model/base-URL/timeout/token tuning per provider.
-
-# Usage
-```bash
-python qu1cksc0pe.py --file suspicious_file --analyze
-```
-
-```bash
-# Launch Web UI
-python3 qu1cksc0pe.py --ui
-```
-
-# Screenshot
-![Screenshot](https://github.com/user-attachments/assets/84b72c33-8ca6-48f5-a613-52fca7c596e2)
-
-# Updates
-<b>12/08/2026</b>
-- [X] New feature: added an MCP server (`--mcp`, `Modules/mcp_server.py`, `.mcp.json`) exposing Qu1cksc0pe as tools for MCP clients like Claude Code, defaulting to `streamable-http` (persistent, multi-client; `stdio`/`sse` also available) with logging to stderr and `sc0pe_reports/mcp/mcp_server.log` (`SC0PE_MCP_LOG_LEVEL`/`SC0PE_MCP_LOG_FILE`). See the "MCP Server" section above.
-- [X] New feature: `--ai` now supports Claude, OpenAI, DeepSeek, Kimi, and GLM as alternative backends to Ollama via `--ai_provider`/`SC0PE_AI_PROVIDER` (or the MCP tools' `ai_provider` argument). Ollama stays the local-only default unless a cloud provider is explicitly selected; see "AI Analysis Providers" above.
-- [X] New feature: `--key_init` is now an interactive menu covering VirusTotal + all five AI providers instead of a single VirusTotal-only prompt. `--key_init --key_provider <name>` skips the menu for scripted use.
-- [X] Bug fix: `--key_init` saved (and could silently overwrite) an empty API key if you pressed Enter without typing anything. Empty input is now rejected.
-- [X] Bug fix: `execute_module()`'s `os.system()` call mis-quoted its command on Windows, silently breaking every analysis whenever the interpreter or project path contained a space.
-
-# Available On
-<img width="400" src="https://user-images.githubusercontent.com/42123683/189416163-4ffd12ce-dd62-4510-b496-924396ce77c2.png" alt="logo"><img width="400" src="https://user-images.githubusercontent.com/42123683/189416193-a709291f-be8f-469c-b649-c6201fa86677.jpeg" alt="logo">
-<img width="400" src="https://github.com/user-attachments/assets/a555750e-d979-4f0f-9d2c-730662b00915" alt="logo">
-<img width="400" src="https://github.com/user-attachments/assets/56054b07-0512-42bb-ab97-cecbf845116e" alt="logo">
-
-# Recommended Systems
-- [X] Parrot OS
-- [X] Kali Linux
-- [X] Windows 10 or 11
-
-<br><b><i>And also another Linux distributions like as Kali/Parrot</i></b>
-
-# Setup and Installation
-> [!NOTE]
-> If you encounter issues with the Python modules, creating a Python virtual environment (python_venv) should resolve them.
-> For detailed setup and troubleshooting (dependencies, Docker usage, Windows notes), see the <a href="https://zread.ai/CYB3RMX/Qu1cksc0pe/1-overview">project overview documentation</a>.
-> AI model selection is manual: set `[Ollama] model` in `Systems/Multiple/multiple.conf` to the exact model you want to use.
-
-```bash
-# First you need to clone Qu1cksc0pe with this command
-git clone --depth 1 https://github.com/CYB3RMX/Qu1cksc0pe
-
-# After cloning the repository YOU MUST create a python virtual environment (for handling python modules)
-virtualenv -p python3 sc0pe_venv
-source sc0pe_venv/bin/activate
-
-# You can simply execute the following command it will do everything for you!
-bash setup.sh
-#
-# setup.sh also installs required system tools (e.g. adb, strings, unzip, 7z) and sets up JADX.
-
-# If you want to install Qu1cksc0pe on your system just execute the following commands.
-python qu1cksc0pe.py --install # Optional
-
-# To prevent interpreter errors after installation, use dos2unix.
-dos2unix /usr/bin/qu1cksc0pe
-
-# Or you can use Qu1cksc0pe from Docker!
-docker build -t qu1cksc0pe .
-docker run -it --rm -v $(pwd):/data qu1cksc0pe:latest --file /data/suspicious_file --analyze
-
-# For Windows systems you need to execute the following command (Powershell)
-# PS C:\Users\user\Desktop\Qu1cksc0pe> .\setup.ps1
-#
-# setup.ps1 handles winget dependency fallback, Python + 7-Zip setup,
-# Sysinternals strings EULA acceptance, and resilient Ollama installation.
-# If cloud model auth is needed, run:
-# ollama signin
-# ollama pull kimi-k2.5:cloud
-```
-
-# Environment Variables
-You can change some analyzer behaviors via environment variables (useful for CI, reproducibility, or controlling report size/timeouts).
-
-**Linux/macOS (bash/zsh) example**
-```bash
-SC0PE_ANDROID_REPORT_DETAILED=1 python qu1cksc0pe.py --file app.apk --analyze --report
-```
-
-**Windows (PowerShell) example**
-```powershell
-$env:SC0PE_ANDROID_REPORT_DETAILED="1"
-python .\\qu1cksc0pe.py --file app.apk --analyze --report
-```
-
-| Variable | Default | What It Does |
-| :--- | :--- | :--- |
-| `SC0PE_ANDROID_REPORT_DETAILED` | `0` | Android analyzer JSON becomes more verbose (keeps larger fields and higher limits). Includes more details under `resource_scan`, and keeps large duplicate fields like `code_patterns` more often. |
-| `SC0PE_WINDOWS_REPORT_DETAILED` | `0` | Windows analyzer stores per-category API lists in more detail (instead of unique API names only). |
-| `SC0PE_AUTO_DECRYPT_CHAIN` | `0` | Document analyzer: when an Office document decryption succeeds, automatically re-runs analysis on the decrypted output (best-effort). |
-| `SC0PE_AI_INTERESTING_PATTERNS_MAX_KEYS` | `25` | AI analyzer: limit how many keys from `interesting_string_patterns` are included in the LLM prompt. |
-| `SC0PE_AI_INTERESTING_PATTERNS_MAX_VALUES` | `30` | AI analyzer: limit list size per `interesting_string_patterns` key in the LLM prompt. |
-| `SC0PE_AI_INCLUDE_TEMP_EXCERPT` | `0` | AI analyzer: include raw `temp.txt` excerpt in prompt when set to `1` (default is parsed/summarized mode without raw excerpt). |
-| `SC0PE_AI_TEMP_TXT_EXCERPT_CHARS` | `800` | AI analyzer: character limit for raw `temp.txt` excerpt (used when `SC0PE_AI_INCLUDE_TEMP_EXCERPT=1`). |
-| `SC0PE_AI_TEMP_TXT_MAX_STRINGS` | `50` | AI analyzer: limit number of meaningful strings selected from parsed `temp.txt`. |
-| `SC0PE_AI_TEMP_TXT_MIN_LEN` | `6` | AI analyzer: minimum length for a meaningful string extracted from `temp.txt`. |
-| `SC0PE_AI_TEMP_TXT_MAX_LEN` | `180` | AI analyzer: maximum length for a meaningful string extracted from `temp.txt`. |
-| `SC0PE_AI_TEMP_PARSE_MAX_BYTES` | `2097152` | AI analyzer: max bytes to parse from `temp.txt` while building compact evidence. |
-| `SC0PE_AI_TEMP_PARSE_MAX_LINES` | `12000` | AI analyzer: max lines to parse from `temp.txt`. |
-| `SC0PE_AI_TEMP_SAMPLE_LINES` | `2500` | AI analyzer: sample size used for meaningful-string scoring. |
-| `SC0PE_AI_TEMP_IOC_CAP` | `40` | AI analyzer: cap for IoC candidates parsed from `temp.txt`. |
-| `SC0PE_AI_TEMP_IOC_PROMPT_MAX` | `20` | AI analyzer: max parsed IoC values per kind sent to LLM prompt. |
-| `SC0PE_AI_MAX_REPORT_CHARS` | `180000` | AI analyzer: threshold for full-report prompt mode; larger reports are compacted automatically. |
-| `SC0PE_AI_COMPACT_MAX_LIST_ITEMS` | `40` | AI analyzer: list sampling limit in compact report mode. |
-| `SC0PE_AI_COMPACT_MAX_STR` | `220` | AI analyzer: max string length per field in compact report mode. |
-| `SC0PE_AI_COMPACT_MAX_DEPTH` | `4` | AI analyzer: nested depth limit in compact report mode. |
-| `SC0PE_AI_OLLAMA_HTTP_TIMEOUT` | `60` | AI analyzer: Ollama HTTP call timeout (seconds). |
-| `SC0PE_AI_HTTP_PROBE_TIMEOUT` | `20` | AI analyzer: short probe timeout before full HTTP generation call (seconds). |
-| `SC0PE_AI_OLLAMA_CLI_TIMEOUT` | `90` | AI analyzer: Ollama CLI call timeout (seconds). |
-| `SC0PE_AI_TOTAL_BUDGET` | `120` | AI analyzer: total generation budget across retries/fallback attempts (seconds). |
-| `SC0PE_AI_OLLAMA_NUM_PREDICT` | `700` | AI analyzer: default generation token budget per Ollama call. |
-| `SC0PE_AI_OLLAMA_RETRY_NUM_PREDICT` | `1400` | AI analyzer: generation token budget for retry when output looks truncated. |
-| `SC0PE_AI_OLLAMA_NUM_CTX` | `8192` | AI analyzer: Ollama context window setting. |
-| `SC0PE_AI_DISABLE_THINK` | `1` | AI analyzer: sends `think=false` (if supported) and removes thinking artifacts from displayed/saved output. |
-| `SC0PE_AI_ALLOW_MODEL_FALLBACK` | `1` | AI analyzer: when `1`, can try locally available Ollama models if configured model fails/unavailable. |
-| `SC0PE_AI_SKIP_CLOUD_WHEN_LOCAL` | `1` | AI analyzer: prefer local models over cloud-tagged models when local options exist. |
-| `SC0PE_AI_SKIP_CLOUD_CLI` | `1` | AI analyzer: skip cloud-tagged models for CLI fallback attempts. |
-| `SC0PE_AI_MAX_MODEL_CANDIDATES` | `4` | AI analyzer: maximum number of candidate models to try in fallback chain. |
-| `SC0PE_AI_PROVIDER` | `auto` | AI analyzer backend: `auto`/`ollama` (default, local, nothing below applies), `claude`, `openai`, `deepseek`, `kimi`, or `glm`. Same as `--ai_provider`; the flag wins if both are set. |
-| `SC0PE_AI_CLAUDE_MODEL` | `claude-haiku-4-5-20251001` | AI analyzer: model used when `SC0PE_AI_PROVIDER=claude`. |
-| `SC0PE_AI_<PROVIDER>_MODEL` | see below | AI analyzer: model for `openai`/`deepseek`/`kimi`/`glm` (e.g. `SC0PE_AI_DEEPSEEK_MODEL`). Defaults: `openai`=`gpt-4o-mini`, `deepseek`=`deepseek-chat`, `kimi`=`moonshot-v1-8k`, `glm`=`glm-4-flash`. Cloud model names drift; override if stale. |
-| `SC0PE_AI_<PROVIDER>_BASE_URL` | provider default | AI analyzer: chat-completions endpoint for `openai`/`deepseek`/`kimi`/`glm`, in case a provider changes its API URL. |
-| `SC0PE_AI_CLAUDE_MAX_TOKENS` / `SC0PE_AI_<PROVIDER>_MAX_TOKENS` | `1200` | AI analyzer: response token cap for the respective cloud provider. |
-| `SC0PE_AI_CLOUD_HTTP_TIMEOUT` | `90` | AI analyzer: HTTP timeout (seconds) for any cloud provider call. |
-| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `DEEPSEEK_API_KEY` / `MOONSHOT_API_KEY` / `ZHIPUAI_API_KEY` | unset | AI analyzer: cloud provider API keys. Take precedence over keys saved via `--key_init`. |
-| `SC0PE_AI_FILTER_WHITELIST_DOMAINS` | `1` | AI IoC sanitizer: filter legit/whitelisted domains using `Systems/Multiple/whitelist_domains.txt`. |
-| `SC0PE_AI_ALLOW_SHORT_DOMAINS` | `0` | IoC sanitizer: allow very short SLD domains (disabled by default to reduce false positives). |
-| `SC0PE_AI_MIN_SLD_LEN` | `4` | IoC sanitizer: minimum registrable-label length for domain validation. |
-| `SC0PE_AI_ALLOW_FILELIKE_TLDS` | `0` | IoC sanitizer: when `0`, filters file-like pseudo-domains such as `sheet1.xml`. |
-| `SC0PE_AI_KEEP_LOCAL_PATHS` | `0` | IoC sanitizer: when `0`, removes local analysis machine paths from `file_paths`. |
-| `SC0PE_DOC_AUTO_EXTRACT_MACROS` | `1` | Document analyzer: automatically extract detected VBA/XLM macros into report output (`0` disables). |
-| `SC0PE_REPORT_MAX_MACRO_CHARS` | `50000` | Document analyzer: per-macro text cap used while saving extracted macro content into JSON report. |
-| `SC0PE_EMAIL_DNSBL_FILTER_NOISY` | `1` | Email analyzer: filter noisy DNSBL providers to reduce false positives. |
-| `SC0PE_EMAIL_DNSBL_ALLOW_UNKNOWN` | `0` | Email analyzer: include/exclude DNSBL hits with unknown category. |
-| `SC0PE_EMAIL_DNSBL_NOISY_PROVIDERS` | unset | Email analyzer: comma-separated extra DNSBL providers to treat as noisy. |
-| `SC0PE_AUTO_CLEANUP_ATTACHMENTS` | unset | Email analyzer: set `1` for auto-delete, `0` for never-delete, unset for interactive prompt. |
-| `OLLAMA_HOST` | `http://127.0.0.1:11434` | AI report analysis backend (Ollama). Set this if Ollama is remote or on a different host/port. |
-| `JAVA_HOME` | unset | Android analyzer: helps locate Java runtime for JADX. Set this if Java is installed but not detected. |
-
-# Static Analysis
-## Normal analysis
-<i><b>Description</b>: You can perform basic analysis and triage against your samples.</i>
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_file --analyze```<br>
-![windows_analyze](https://github.com/CYB3RMX/Qu1cksc0pe/assets/42123683/bd6945b6-5198-42fb-adff-2118a596bf58)
-
-## Resource analysis
-<i><b>Description</b>: With this feature you can analyze assets of given file. Also you can detect and extract embedded payloads from malware samples such as AgentTesla, Formbook etc.</i>
-
-<b>Effective Against</b>:
-- .NET Executables
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_file --resource```<br>
-
-> [!NOTE]
-> Android APK resource scanning was moved into the Android analyzer. Use:
-> `python qu1cksc0pe.py --file app.apk --analyze --report`
-> The JSON report includes `resource_scan`. Set `SC0PE_ANDROID_REPORT_DETAILED=1` to keep more details in the report.
-![resource](https://user-images.githubusercontent.com/42123683/189416431-de08337f-8d46-4c9c-a635-59a5faca28ff.gif)
-
-## Hash scan
-<i><b>Description</b>: You can check if hash value of the given file is in built-in malware hash database. Also you can scan your directories with this feature.</i>
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_file --hashscan```<br>
-![hash](https://user-images.githubusercontent.com/42123683/189416516-8268817c-f186-4ee9-971e-adcccfcb45eb.gif)
-
-## Folder scan
-<b>Supported Arguments</b>:
-- ```--hashscan```
-- ```--packer```
-
-<b>Usage</b>: ```python qu1cksc0pe.py --folder FOLDER --hashscan```<br>
-![hashscan_tui](https://user-images.githubusercontent.com/42123683/189416636-494f8d0b-4692-4b81-b133-8bd5eb0f5683.gif)
-
-## VirusTotal
-<b>Report Contents</b>:
-- ```Threat Categories```
-- ```Detections```
-- ```CrowdSourced IDS Reports```
-
-<b>Usage for --vtFile</b>: ```python qu1cksc0pe.py --file suspicious_file --vtFile```<br>
-> [!NOTE]
-> In Web UI flow, `Standart Analysis`, `Document`, and `Archive` presets also execute VirusTotal file lookup in background and show the result in the report page.
-
-![total](https://user-images.githubusercontent.com/42123683/189416676-06216d52-4882-492d-9ee4-4ff7c04b6358.gif)
-
-## Document scan
-<i><b>Description</b>: This feature can perform deep file inspection against given document files. For example: You can detect and extract possible malicious links or embedded exploits/payloads from your suspicious document file easily!</i>
-
-<b>Effective Against</b>:
-- Word Documents (.doc, .docm, .docx)
-- Excel Documents (.xls, .xlsm, .xlsx)
-- Portable Document Format (.pdf)
-- OneNote Documents (.one)
-- Rich Text Format Documents (.rtf)
-- VBScript/VBA Family (.vbs, .vbe, .vba, .vb, .bas, .cls, .frm)
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_document --docs```<br>
-![docs](https://user-images.githubusercontent.com/42123683/189416778-f7f93d49-7ff0-4eb5-9898-53e63e5833a1.gif)
-
-## Batch Script scan (.bat/.cmd)
-<i><b>Description</b>: Analyze Windows Batch scripts for suspicious commands, encoded payload patterns, URLs/domains/IPs, and rule matches.</i>
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_script.bat --analyze --report```<br>
-
-### Embedded File/Exploit Extraction
-![exploit](https://user-images.githubusercontent.com/42123683/189676461-86565ff2-3a0c-426a-a66b-80a9462489b7.gif)
-
-## Archive File Scan
-<i><b>Description</b>: With this feature you can perform checks for suspicious files against archive files.</i>
-
-<b>Effective Against</b>:
-- ZIP
-- RAR 
-- ACE
- 
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_archive_file --archive```<br>
-<b>With report</b>: ```python qu1cksc0pe.py --file suspicious_archive_file --archive --report```<br>
-<b>With AI support</b>: ```python qu1cksc0pe.py --file suspicious_archive_file --archive --ai```
-
-> [!NOTE]
-> ACE archive support requires `7z`/`7zz` to be installed (setup scripts install it on supported systems).
-![archiveanalysis](https://user-images.githubusercontent.com/42123683/230241452-0d93d2ca-69a2-42d9-aa99-c9c7cfe637bf.gif)
-
-## File signature analyzer
-<i><b>Description</b>: With this feature you can detect and extract embedded executable files(.exe, .elf) from given file. Also you can analyze large files (even 1gb or higher) and extract actual malware samples from them (pumped-file analysis).</i>
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_file --sigcheck```<br>
-![sigcheck](https://user-images.githubusercontent.com/42123683/189416864-0e3e3be0-a7bf-4d35-bd9d-403afc38bb96.gif)
-
-### File Carving
-![carving](https://user-images.githubusercontent.com/42123683/189416908-31a06ac7-778a-48bd-a5f7-26708a255340.gif)
-
-## MITRE ATT&CK Technique Extraction
-<i><b>Description</b>: MITRE ATT&CK mapping is generated automatically during static analysis based on detected APIs/functions/patterns.</i>
-
-<b>Effective Against</b>:
-- Windows Executables
-- Linux Executables
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_file --analyze```<br>
-![mitre](https://user-images.githubusercontent.com/42123683/189416941-46e8be6b-2eec-4145-b0b8-b0da78d6611e.gif)
-
-## Android Permission Risk Classification
-<i><b>Description</b>: Android permission analysis now classifies permissions as `Dangerous`, `Special`, or `Info` and writes an aggregate `permission_summary` into JSON reports.</i>
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_app.apk --analyze --report```<br>
-
-> [!NOTE]
-> In Web UI report page, Android permissions are shown in a dedicated section with counters and per-permission state badges.
-
-## Programming language detection
-<i><b>Description</b>: You can get programming language information from given file.</i>
-
-<b>Usage</b>: ```python qu1cksc0pe.py --file suspicious_executable --lang```<br>
-![langdetect](https://user-images.githubusercontent.com/42123683/228696312-1362cc48-f978-40c9-a0f0-22a216b83f6f.gif)
-
-## Interactive shell
-<i><b>Description</b>: You can use Qu1cksc0pe in command line mode.</i>
-
-<b>Usage</b>: ```python qu1cksc0pe.py --console```<br>
-![console](https://user-images.githubusercontent.com/42123683/189417009-dec6a91b-228c-4c7e-9579-66c4aa9f4036.gif)
-
-# Dynamic Analysis
-## Android Application Analysis
-> [!NOTE]
-> You must connect a virtual device or physical device to your computer.
-
-<br><b>Usage</b>: ```python qu1cksc0pe.py --watch```<br>
-
-https://github.com/user-attachments/assets/7b27abb9-f18e-4611-8bdd-cd65106b5cf0
-
-## Linux Dynamic Analysis
-<i><b>Description</b>: Linux dynamic flow is menu-driven and lets you choose emulation or live process monitoring.</i>
-
-<br><b>Usage</b>: ```python qu1cksc0pe.py --watch```<br>
-
-After selecting Linux:
-- Option `1`: Binary Emulation (isolated environment).
-- Option `2`: PID Monitoring.
-
-Notes:
-- PID monitoring accepts both numeric PID and process name.
-- Interactive Linux prompts support TAB autocomplete (selection, path, PID/name).
-- Emulation fallback order: Docker SDK -> Docker CLI -> host `qemu` (if Docker is unavailable).
-
-## Windows Process Analysis
-<br><b>Usage</b>: ```python qu1cksc0pe.py --watch```<br>
-
-https://github.com/CYB3RMX/Qu1cksc0pe/assets/42123683/a2c84b8f-c12c-47ac-96e9-c345aeda1f54
-
-# References
-- <a href="https://www.linkedin.com/posts/mehmetalikerimoglu_qu1cksc0pe-all-in-one-static-malware-analysis-activity-6853239604439523328-B9dN/?trk=public_profile_like_view&originalSubdomain=tr">The Cyber Security Hub</a>
-- <a href="https://www.kitploit.com/2021/12/top-20-most-popular-hacking-tools-in.html">Kitploit - Top 20 Most Popular Hacking Tools in 2021</a>
-- <a href="https://www.csirt.rnsi.mai.gov.pt/content/infosec-news-20211011">CSIRT.MAI</a>
-- <a href="https://vulners.com/kitploit/KITPLOIT:8846405132281597137">Vulners</a>
-- <a href="https://www.redpacketsecurity.com/qu1cksc0pe-all-in-one-static-malware-analysis-tool/">RedPacket Security</a>
-- <a href="https://cert.bournemouth.ac.uk/qu1cksc0pe-all-in-one-static-malware-analysis-tool/">Bournemouth University - CERT</a>
-- <a href="https://github.com/Ignitetechnologies/Mindmap/blob/main/Forensics/Digital%20Forensics%20Tools%20HD.png">Hacking Articles - Digital Forensics Tools Mindmap</a>
-- <a href="https://twitter.com/hack_git/status/1666867995036057602">HackGit - Twitter Post</a>
-- <a href="https://twitter.com/DailyDarkWeb/status/1668966526358286336">Daily Dark Web - Twitter Post</a>
-- <a href="https://isc.sans.edu/diary/The+Importance+of+Malware+Triage/29984">SANS ISC - Blog Post</a>
-- <a href="https://korben.info/qu1cksc0pe-analyse-logiciels-malveillants.html">Korben - Blog Post</a>
-- <a href="https://www.heise.de/ratgeber/Malware-Analysetool-Schadpotenzial-von-Daten-mit-Qu1cksc0pe-ermitteln-10001929.html">heise online - Blog Post</a>
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=CYB3RMX/Qu1cksc0pe&type=date&legend=top-left)](https://www.star-history.com/#CYB3RMX/Qu1cksc0pe&type=date&legend=top-left)
+| `SC0PE_ANDROID_REPORT_DETAILED` | `0` | Set `1` to enable verbose JSON report output (retains full resource dumps and duplicate source pattern matches). |
+| `SC0PE_WINDOWS_REPORT_DETAILED` | `0` | Set `1` to store detailed per-category Windows API calls instead of unique API names. |
+| `SC0PE_AI_PROVIDER` | `auto` | Selects default AI backend (`auto`/`ollama`, `claude`, `openai`, `deepseek`, `kimi`, `glm`). |
+| `ANTHROPIC_API_KEY` | unset | Anthropic Claude API key for report generation. |
+| `OPENAI_API_KEY` | unset | OpenAI API key. |
+| `DEEPSEEK_API_KEY` | unset | DeepSeek API key. |
+| `MOONSHOT_API_KEY` | unset | Kimi (Moonshot AI) API key. |
+| `ZHIPUAI_API_KEY` | unset | Zhipu GLM API key. |
+| `OLLAMA_HOST` | `http://127.0.0.1:11434` | Ollama service endpoint URL. |
+| `SC0PE_AI_CLAUDE_MODEL` | `claude-haiku-4-5-20251001` | Model name used when `SC0PE_AI_PROVIDER=claude`. |
+| `SC0PE_AI_DEEPSEEK_MODEL` | `deepseek-chat` | Model name for DeepSeek AI calls. |
+| `SC0PE_AI_OPENAI_MODEL` | `gpt-4o-mini` | Model name for OpenAI calls. |
+| `SC0PE_AI_MAX_REPORT_CHARS` | `180000` | Max character count before raw JSON reports are auto-compacted for LLM prompts. |
+| `SC0PE_AI_DISABLE_THINK` | `1` | Disables internal chain-of-thought outputs (`think=false`) in LLM response displays. |
+| `SC0PE_MCP_TRANSPORT` | `streamable-http` | MCP server transport mode (`streamable-http`, `stdio`, `sse`). |
+| `SC0PE_MCP_PORT` | `8765` | Bind port for MCP HTTP server. |
+| `JAVA_HOME` | unset | Custom path to JDK installation (used by JADX decompiler). |
+
+---
+
+## 📜 References & Credits
+
+- **Original Project**: Built upon [Qu1cksc0pe](https://github.com/CYB3RMX/Qu1cksc0pe) by CYB3RMX.
+- **Decompiler**: [JADX](https://github.com/skylot/jadx) by skylot.
+- **Dynamic Instrumentation**: [Frida](https://frida.re) by Ole André Vadla Ravnås.
+- **ML Frameworks**: [CatBoost](https://catboost.ai), [XGBoost](https://xgboost.ai).
+- **Risk Assessment**: Inspired by [RiskInDroid](https://github.com/ruben-miguez/RiskInDroid).
+- **License**: Distributed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)).

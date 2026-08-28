@@ -55,7 +55,7 @@ except Exception:
 
 # Compatibility
 path_seperator = "/"
-adb_path = shutil.which("adb") or "/Users/vishwaraj/Library/Android/sdk/platform-tools/adb"
+adb_path = shutil.which("adb") or os.path.expanduser("~/Library/Android/sdk/platform-tools/adb")
 downloader = "curl -O -s -L"
 remover = "rm -rf" # Instant, brutal lol :)
 if sys.platform == "win32":
@@ -268,6 +268,17 @@ class AndroidDynamicAnalyzer:
             self.install_target_application()
         self.enumerate_packages_and_select()
 
+        # Auto-launch the app so Frida can attach to a running process
+        if self.auto and self.target_package:
+            print(f"{infoS} Launching [bold green]{self.target_package}[white] on device...")
+            subprocess.run(
+                f"{adb_path} -s {self.device} shell monkey -p {self.target_package} -c android.intent.category.LAUNCHER 1",
+                shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            )
+            import time as _time
+            _time.sleep(3)  # Give the app 3 seconds to start before Frida attaches
+            print(f"{infoS} App launched. Attaching Frida...")
+
         # Remove old memory dump file
         if self.target_package and os.path.exists(f"mem_dump-{self.target_package}.dmp"):
             os.remove(f"mem_dump-{self.target_package}.dmp")
@@ -283,6 +294,7 @@ class AndroidDynamicAnalyzer:
         self.get_target_app_name()
         print(f"{infoS} For detailed information please check: [bold green]sc0pe_android-{self.target_package}.json[white]")
         print(f"{infoS} Monitoring: [bold green]{self.target_package}[white]. ([bold yellow][blink]Ctrl+C to stop![/blink][white])")
+
 
     # ----- These functions are for actual dynamic execution processes -----
     # ----- Logcat Parser -----
@@ -443,11 +455,9 @@ class AndroidDynamicAnalyzer:
                 except:
                     continue
 
-            # Analyze memory dump
+            # Analyze memory dump for URLs
             if os.path.exists(f"mem_dump-{self.target_package}.dmp"):
                 memory_dmp_buffer = open(f"mem_dump-{self.target_package}.dmp", "rb").read()
-                
-                # Extract urls
                 urlz = re.findall(rb"http[s]?://[a-zA-Z0-9./@?=_%:-]*", memory_dmp_buffer)
                 if urlz != []:
                     for u in urlz:
@@ -458,8 +468,33 @@ class AndroidDynamicAnalyzer:
                             if u not in self.logged_urls:
                                 update_table(table_object, 15, u)
                                 self.logged_urls.append(u)
+
+            # Pull live hook-captured data from Frida (socket, DNS, SMS, HTTP, clipboard)
+            try:
+                captured = agent.get_captured_data()
+                for url in captured.get("http_urls", []):
+                    if url not in report["extracted_urls"]:
+                        report["extracted_urls"].append(url)
+                for dns in captured.get("dns_lookups", []):
+                    if dns not in report["extracted_urls"]:
+                        report["extracted_urls"].append("dns://" + dns)
+                for sock in captured.get("socket_connections", []):
+                    entry = "[SOCKET] " + sock
+                    if entry not in report.get("frida_hooks", []):
+                        report.setdefault("frida_hooks", []).append(entry)
+                for sms in captured.get("sms_events", []):
+                    entry = "[SMS] dest=" + str(sms.get("dest","")) + " text=" + str(sms.get("text",""))
+                    if entry not in report.get("frida_hooks", []):
+                        report.setdefault("frida_hooks", []).append(entry)
+                for clip in captured.get("clipboard_reads", []):
+                    entry = "[CLIPBOARD] " + str(clip)
+                    if entry not in report.get("frida_hooks", []):
+                        report.setdefault("frida_hooks", []).append(entry)
+            except:
+                pass
         except:
             pass
+
     async def check_alive_process(self):
         while True:
             pid = self.get_process_id(self.device_frida)
@@ -512,21 +547,29 @@ def skeleton_program():
         print("Starting headless analysis...")
         event_loop = asyncio.new_event_loop()
         asyncio.set_event_loop(event_loop)
-        dummy_table = Table() # headless doesn't need to render it
-        event_loop.create_task(ada.file_crawler(dummy_table))
-        event_loop.create_task(ada.logcat_parser(dummy_table))
-        event_loop.create_task(ada.check_alive_process())
-        
+        dummy_table = Table()  # headless — no TUI rendering needed
+
         async def headless_runner():
-            for i in range(args.timeout):
-                if ada.target_acquired:
-                    ada.memory_analyzer(dummy_table)
-                await asyncio.sleep(1)
-            # Final dump
-            with open(f"sc0pe_android-{ada.target_package}.json", "w") as rp_file:
+            # Run background tasks concurrently alongside the timer
+            async def timed_loop():
+                for i in range(args.timeout):
+                    if ada.target_acquired:
+                        ada.memory_analyzer(dummy_table)
+                    await asyncio.sleep(1)
+
+            await asyncio.gather(
+                ada.file_crawler(dummy_table),
+                ada.logcat_parser(dummy_table),
+                ada.check_alive_process(),
+                timed_loop(),
+            )
+
+            # Final dump — write whatever was collected
+            out_path = f"sc0pe_android-{ada.target_package}.json"
+            with open(out_path, "w") as rp_file:
                 json.dump(report, rp_file, indent=4)
-            print("Headless analysis complete.")
-        
+            print(f"Headless analysis complete → {out_path}")
+
         event_loop.run_until_complete(headless_runner())
         return
 

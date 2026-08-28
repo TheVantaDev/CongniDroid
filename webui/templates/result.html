@@ -22,6 +22,9 @@
     <div class="report-hero-actions">
       <a href="{{ url_for('index') }}" class="btn-secondary">New Analysis</a>
       <a href="{{ url_for('jobs_dashboard') }}" class="btn-secondary">Queue Monitor</a>
+      {% if job.status == 'completed' %}
+      <button class="btn-download-report" onclick="downloadJobReport('{{ job.id }}', this)" title="Download PDF report">⬇ PDF</button>
+      {% endif %}
     </div>
   </article>
 
@@ -118,12 +121,26 @@
       {% if job.dyn_ui.extracted_urls %}
       <section class="signal-card">
         <header>
-          <h3>Extracted URLs (Memory Dump)</h3>
+          <h3>Extracted URLs (Memory + Hooks)</h3>
           <span>{{ job.dyn_ui.extracted_urls|length }}</span>
         </header>
         <ul>
           {% for url in job.dyn_ui.extracted_urls %}
           <li>{{ url }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if job.dyn_ui.frida_hooks %}
+      <section class="signal-card">
+        <header>
+          <h3>🔴 Frida Live Hooks</h3>
+          <span>{{ job.dyn_ui.frida_hooks|length }}</span>
+        </header>
+        <ul>
+          {% for hook in job.dyn_ui.frida_hooks %}
+          <li style="font-family:monospace;font-size:0.85em;">{{ hook }}</li>
           {% endfor %}
         </ul>
       </section>
@@ -142,7 +159,7 @@
         </ul>
       </section>
       {% endif %}
-      
+
       {% if job.dyn_ui.logcat_outputs.intent %}
       <section class="signal-card">
         <header>
@@ -156,9 +173,17 @@
         </ul>
       </section>
       {% endif %}
+
+      {% if not job.dyn_ui.extracted_urls and not job.dyn_ui.frida_hooks and not job.dyn_ui.logcat_outputs.file %}
+      <section class="signal-card">
+        <header><h3>Dynamic Analysis Ran</h3><span>0</span></header>
+        <p style="padding:1rem;opacity:0.7;">No suspicious runtime behaviour detected during the 45-second monitoring window. The app may require user interaction to trigger malicious code paths.</p>
+      </section>
+      {% endif %}
     </div>
   </article>
   {% endif %}
+
 
   {% if job.report_ui.heuristic_score is defined and job.report_ui.heuristic_score is not none %}
   {# -- Extract numeric score & label bulletproof -- #}
@@ -199,90 +224,116 @@
 
   <article class="glass report-section">
     <h2>Threat Score</h2>
-    <div style="display: flex; align-items: flex-start; gap: 2.5rem; flex-wrap: wrap;">
+    <div style="display:flex;align-items:flex-start;gap:2rem;flex-wrap:wrap;">
 
-      <!-- Circular Ring Gauge -->
-      <div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0.6rem;">
-        <div style="position: relative; width: 130px; height: 130px; filter: drop-shadow(0 0 14px {{ score_glow }});">
-          <svg width="130" height="130" viewBox="0 0 130 130" style="transform: rotate(-90deg);">
-            <!-- Track ring -->
-            <circle cx="65" cy="65" r="54" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/>
-            <!-- Filled arc -->
-            <circle cx="65" cy="65" r="54" fill="none"
-              stroke="{{ score_color }}"
-              stroke-width="10"
-              stroke-linecap="round"
-              stroke-dasharray="{{ dash }} {{ circumference }}"
-              stroke-dashoffset="0"
-              style="transition: stroke-dasharray 1s ease;"/>
-          </svg>
-          <!-- Score number in center -->
-          <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-            <span style="font-size: 2rem; font-weight: 800; color: {{ score_color }}; line-height: 1;">{{ rscore }}</span>
-            <span style="font-size: 0.65rem; font-weight: 600; color: rgba(255,255,255,0.5); letter-spacing: 0.08em; text-transform: uppercase;">/ 100</span>
-          </div>
+      <!-- LEFT: Heuristic bar score -->
+      <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:0.5rem;min-width:180px;">
+        <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.45);margin-bottom:2px;">Heuristic Score</div>
+        <div style="display:flex;align-items:center;gap:0.75rem;">
+          <span style="font-size:2.2rem;font-weight:800;color:{{ score_color }};line-height:1;">{{ rscore }}</span>
+          <span style="font-size:0.75rem;color:rgba(255,255,255,0.4);font-weight:600;">/100</span>
         </div>
-        <!-- Risk label badge -->
-        <span style="display: inline-block; padding: 4px 14px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; background: {{ score_glow }}; color: {{ score_color }}; border: 1px solid {{ score_color }};">
+        <!-- Bar -->
+        <div style="background:rgba(255,255,255,0.07);height:8px;border-radius:6px;overflow:hidden;width:180px;">
+          <div style="background:{{ score_color }};height:100%;width:{{ rscore }}%;border-radius:6px;transition:width 1s ease;box-shadow:0 0 8px {{ score_glow }};"></div>
+        </div>
+        <!-- Risk badge -->
+        <span style="display:inline-block;padding:4px 14px;border-radius:20px;font-size:0.78rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;background:{{ score_glow }};color:{{ score_color }};border:1px solid {{ score_color }};width:fit-content;">
           {{ risklvl }}
         </span>
         {% if _hs is mapping and _hs.vt_contribution is defined and _hs.vt_contribution != 'NONE' %}
-        <div style="margin-top: 0.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.25rem;">
-          <span style="font-size: 0.72rem; font-weight: 600; color: rgba(255,255,255,0.6);">
-            VT: {{ _hs.vt_detection_ratio }}
-            {% if _hs.vt_threat_type %} &bull; {{ _hs.vt_threat_type | upper }}{% endif %}
-            {% if _hs.vt_threat_family %} : {{ _hs.vt_threat_family }}{% endif %}
-          </span>
+        <span style="font-size:0.72rem;font-weight:600;color:rgba(255,255,255,0.55);">
+          VT: {{ _hs.vt_detection_ratio }}
+          {% if _hs.vt_threat_type %} &bull; {{ _hs.vt_threat_type | upper }}{% endif %}
+          {% if _hs.vt_threat_family %} : {{ _hs.vt_threat_family }}{% endif %}
+        </span>
+        {% endif %}
+      </div>
+
+      <!-- CENTER: DREBIN-215 ML Ring -->
+      {% if _hs is mapping and _hs.drebin_score is defined and _hs.drebin_score is not none %}
+      {% set dreb_pct = ((_hs.drebin_probability | float) * 100) | round(1) if _hs.drebin_probability else (_hs.drebin_score | int) %}
+      {% set dreb_color = '#ff4d4d' if dreb_pct >= 60 else ('#ffa64d' if dreb_pct >= 30 else '#4dff91') %}
+      {% set dreb_glow  = 'rgba(255,77,77,0.35)' if dreb_pct >= 60 else ('rgba(255,166,77,0.35)' if dreb_pct >= 30 else 'rgba(77,255,145,0.30)') %}
+      {% set dreb_dash  = (dreb_pct / 100 * 339) | round(1) %}
+      <div style="flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:0.5rem;">
+        <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.45);">🤖 DREBIN-215 ML</div>
+        <div style="position:relative;width:130px;height:130px;filter:drop-shadow(0 0 14px {{ dreb_glow }});">
+          <svg width="130" height="130" viewBox="0 0 130 130" style="transform:rotate(-90deg);">
+            <circle cx="65" cy="65" r="54" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/>
+            <circle cx="65" cy="65" r="54" fill="none"
+              stroke="{{ dreb_color }}"
+              stroke-width="10"
+              stroke-linecap="round"
+              stroke-dasharray="{{ dreb_dash }} 339"
+              stroke-dashoffset="0"
+              style="transition:stroke-dasharray 1s ease;"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <span style="font-size:1.8rem;font-weight:800;color:{{ dreb_color }};line-height:1;">{{ dreb_pct }}</span>
+            <span style="font-size:0.62rem;font-weight:600;color:rgba(255,255,255,0.45);letter-spacing:0.06em;">%</span>
+          </div>
         </div>
+        <span style="font-size:0.72rem;font-weight:600;color:{{ dreb_color }};">
+          {% if dreb_pct >= 60 %}High ML Risk{% elif dreb_pct >= 30 %}Moderate ML Risk{% else %}Low ML Risk{% endif %}
+        </span>
+      </div>
+      {% endif %}
+
+      <!-- RIGHT: Dangerous Permissions -->
+      <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:0.35rem;">
+        <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.45);margin-bottom:4px;">⚠ Dangerous Permissions</div>
+        {% set ns = namespace(shown=0) %}
+
+        {# --- Source 1: permissions_section.rows (always processed & reliable) --- #}
+        {% if job.report_ui.permissions_section is defined and job.report_ui.permissions_section.rows %}
+          {% for row in job.report_ui.permissions_section.rows %}
+            {% if row.state == 'dangerous' and ns.shown < 12 %}
+            <div style="display:flex;align-items:center;gap:8px;background:rgba(255,77,77,0.06);padding:5px 10px;border-radius:6px;border-left:3px solid #ff4d4d;">
+              <span style="font-size:0.78rem;font-weight:600;color:rgba(255,255,255,0.85);">{{ row.name | replace('android.permission.','') }}</span>
+              <span style="font-size:0.65rem;background:rgba(255,77,77,0.2);color:#ff4d4d;padding:1px 7px;border-radius:10px;font-weight:700;margin-left:auto;">DANGEROUS</span>
+            </div>
+            {% set ns.shown = ns.shown + 1 %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+
+        {# --- Source 2: raw permissions list fallback --- #}
+        {% if ns.shown == 0 %}
+          {% for perm_dict in job.report_ui.permissions %}
+            {% if perm_dict is mapping %}
+              {% for pname, plevel in perm_dict.items() %}
+                {% if 'dangerous' in (plevel | string | lower) and ns.shown < 12 %}
+                <div style="display:flex;align-items:center;gap:8px;background:rgba(255,77,77,0.06);padding:5px 10px;border-radius:6px;border-left:3px solid #ff4d4d;">
+                  <span style="font-size:0.78rem;font-weight:600;color:rgba(255,255,255,0.85);">{{ pname | replace('android.permission.','') }}</span>
+                  <span style="font-size:0.65rem;background:rgba(255,77,77,0.2);color:#ff4d4d;padding:1px 7px;border-radius:10px;font-weight:700;margin-left:auto;">DANGEROUS</span>
+                </div>
+                {% set ns.shown = ns.shown + 1 %}
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+
+        {% if ns.shown == 0 %}
+        <div style="font-size:0.82rem;color:rgba(255,255,255,0.4);padding:0.5rem 0;">No dangerous permissions declared</div>
+        {% endif %}
+
+        <!-- Triggered combos below -->
+        {% if _hs is mapping %}
+          {% for combo in _hs.triggered_combinations %}
+          <div style="background:rgba(255,77,77,0.07);padding:7px 12px;border-radius:8px;border-left:3px solid #ff4d4d;margin-top:4px;">
+            <div style="font-size:0.88rem;font-weight:700;color:#ff4d4d;">⚠ {{ combo.name }}</div>
+            {% if combo.desc %}<div style="font-size:0.75rem;opacity:0.7;margin-top:2px;">{{ combo.desc }}</div>{% endif %}
+          </div>
+          {% endfor %}
         {% endif %}
       </div>
 
-      <!-- Triggered rules / combos -->
-      <div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 0.5rem;">
-        {% if job.report_ui.heuristic_score.breakdown %}
-          {% set bp = job.report_ui.heuristic_score.breakdown %}
-          {% for label, val, max_val, color in [
-              ('Permissions',     bp.Permissions, 30, '#a64dff'),
-              ('Suspicious APIs', bp.APIs,        40, '#ff4d4d'),
-              ('Components',      bp.Components,  15, '#4d94ff'),
-              ('Obfuscation',     bp.Obfuscation, 15, '#ffa64d')
-          ] %}
-          <div>
-            <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
-              <span style="opacity: 0.8;">{{ label }}</span>
-              <span style="font-weight: 600; color: {{ color }};">{{ val }}%</span>
-            </div>
-            <div style="background: rgba(255,255,255,0.07); height: 7px; border-radius: 4px; overflow: hidden;">
-              <div style="background: {{ color }}; height: 100%; width: {{ ((val / max_val) * 100) | round }}%; border-radius: 4px; transition: width 0.8s ease;"></div>
-            </div>
-          </div>
-          {% endfor %}
-
-        {% else %}
-          {% for rule in job.report_ui.heuristic_score.triggered_rules %}
-          <div style="background: rgba(255,255,255,0.04); padding: 8px 12px; border-radius: 8px; border-left: 3px solid #a64dff;">
-            <div style="font-size: 0.9rem; font-weight: 600;">{{ rule.name }}</div>
-            {% if rule.desc %}<div style="font-size: 0.8rem; opacity: 0.65; margin-top: 3px;">{{ rule.desc }}</div>{% endif %}
-          </div>
-          {% endfor %}
-
-          {% for combo in job.report_ui.heuristic_score.triggered_combinations %}
-          <div style="background: rgba(255,77,77,0.07); padding: 8px 12px; border-radius: 8px; border-left: 3px solid #ff4d4d;">
-            <div style="font-size: 0.9rem; font-weight: 700; color: #ff4d4d;">⚠ {{ combo.name }}</div>
-            {% if combo.desc %}<div style="font-size: 0.8rem; opacity: 0.75; margin-top: 3px;">{{ combo.desc }}</div>{% endif %}
-          </div>
-          {% endfor %}
-
-          {% if not job.report_ui.heuristic_score.triggered_rules and not job.report_ui.heuristic_score.triggered_combinations %}
-          <div style="padding: 1rem; text-align: center; color: #4dff91; font-weight: 600; font-size: 0.9rem;">
-            ✓ No significant risk indicators triggered
-          </div>
-          {% endif %}
-        {% endif %}
-      </div>
 
     </div>
   </article>
+
   {% endif %}
 
 

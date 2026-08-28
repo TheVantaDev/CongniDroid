@@ -945,7 +945,15 @@ def _build_prompt(summary, raw_report):
         "- Use temp.txt signals under `summary.temp_txt` as supporting evidence.\n"
         "- Cite exact strings, class names, permissions, API calls, registry keys when making claims.\n"
         "- The JSON includes `report_full` which contains the entire report. Use it.\n"
-        "- Do NOT output <think>, <analysis>, or any chain-of-thought blocks.\n\n"
+        "- Do NOT output <think>, <analysis>, or any chain-of-thought blocks.\n"
+        "- CRITICAL: The JSON context includes `vt_ratio` (VirusTotal detections/total engines) and\n"
+        "  `risk_score` (0-100). You MUST factor these in:\n"
+        "  * If vt_ratio is 0/N (zero detections) and risk_score < 50: VERDICT should be SUSPICIOUS at most,\n"
+        "    BENIGN if behavior patterns are typical for the app category (e.g. YouTube, Maps, banking apps).\n"
+        "  * Only use MALICIOUS if risk_score >= 60 OR vt_ratio shows actual detections (>0).\n"
+        "  * Many legitimate apps (YouTube, Chrome, WhatsApp) use dynamic DEX loading, reflection,\n"
+        "    and command execution — these alone do NOT make an app malicious.\n"
+        "  * Use the `app_name` and `package_name` fields to inform context.\n\n"
         "=== VULNERABILITY PATTERN DETECTION ===\n"
         "Actively scan the report for these patterns. Report each one found under section 4:\n"
         "[ANDROID]\n"
@@ -1000,12 +1008,11 @@ def _build_prompt(summary, raw_report):
         "   - T<ID> <Technique Name> — <one-line evidence justification>\n"
         "   Minimum 2 mappings if evidence supports it. If insufficient: state so.\n\n"
         "6) RECOMMENDED SECURITY ACTIONS\n"
-        "   Numbered, prioritized steps:\n"
-        "   1. Immediate containment (uninstall/quarantine/isolate)\n"
-        "   2. Network remediation (block IPs/domains, check firewall/proxy logs)\n"
-        "   3. Investigation steps (which logs, which forensic tools)\n"
-        "   4. Detection rule suggestion (YARA/Sigma/Suricata hint or description)\n"
-        "   5. Verification: how to confirm active compromise\n\n"
+        "   Write 3-5 specific, actionable steps based ONLY on the actual findings in this report.\n"
+        "   Each step must be concrete and tailored to THIS sample's behavior — do NOT use generic placeholders.\n"
+        "   Examples of good specificity: name the exact permission to revoke, the exact domain to block,\n"
+        "   the exact YARA string to match, the exact log source to check.\n"
+        "   If the app is BENIGN, say so clearly and recommend monitoring only if warranted.\n\n"
         "After section 6, output the IoC block — no prose, no fences:\n"
         "<<SC0PE_IOCS_JSON_START>>\n"
         "{JSON object with keys: urls, domains, ips, emails, hashes, registry_keys, file_paths, mutexes, system_commands}\n"
@@ -1105,8 +1112,31 @@ def _build_prompt(summary, raw_report):
             "compact_max_depth": compact_depth,
         }
 
+    # Pull VT and risk score into the prompt context explicitly
+    hs = raw_report.get("heuristic_score", {})
+    if not isinstance(hs, dict):
+        hs = {}
+    vt_ratio = (
+        hs.get("vt_detection_ratio")
+        or raw_report.get("virustotal", {}).get("detection_ratio")
+        or summary.get("vt_detection_ratio", "N/A")
+    )
+    risk_score = (
+        hs.get("final_score")
+        or hs.get("heuristic_score")
+        or summary.get("risk_score", "N/A")
+    )
+    risk_label = hs.get("risk_label") or summary.get("risk_label", "")
+    app_name   = raw_report.get("app_name") or extra.get("app_name", "")
+    pkg_name   = raw_report.get("package_name") or extra.get("package_name", "")
+
     # Minify JSON to reduce tokens and speed up local LLM generation.
     body_obj = {
+        "vt_ratio": vt_ratio,
+        "risk_score": risk_score,
+        "risk_label": risk_label,
+        "app_name": app_name,
+        "package_name": pkg_name,
         "summary": summary,
         "extra": extra,
         "report_full": report_for_llm,
@@ -1117,6 +1147,18 @@ def _build_prompt(summary, raw_report):
         "\n\n========================================\n"
         "END OF JSON REPORT\n"
         "========================================\n\n"
+        f"KEY CONTEXT FOR YOUR VERDICT:\n"
+        f"  app_name     = {app_name!r}\n"
+        f"  package_name = {pkg_name!r}\n"
+        f"  risk_score   = {risk_score} / 100  (< 50 = LOW, 50-74 = MEDIUM, 75+ = HIGH)\n"
+        f"  vt_ratio     = {vt_ratio}  (0 detections = antivirus engines found nothing malicious)\n"
+        f"  risk_label   = {risk_label!r}\n\n"
+        "VERDICT GUIDANCE (MUST FOLLOW):\n"
+        "  - vt_ratio shows 0 detections AND risk_score < 60  =>  use SUSPICIOUS or BENIGN, NOT MALICIOUS\n"
+        "  - vt_ratio shows 0 detections AND risk_label is LOW => lean BENIGN unless strong standalone evidence\n"
+        "  - Well-known apps (YouTube, Chrome, WhatsApp, Maps, banking apps from major publishers)\n"
+        "    commonly use dynamic DEX loading, reflection, and network activity — this is NORMAL behavior.\n"
+        "  - Only call MALICIOUS if there is concrete evidence beyond common SDK patterns.\n\n"
         "FINAL REMINDER — FOLLOW THIS EXACT OUTPUT STRUCTURE:\n"
         "  VERDICT: [MALICIOUS | SUSPICIOUS | BENIGN]\n"
         "  1) OVERALL ASSESSMENT\n"

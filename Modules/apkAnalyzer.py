@@ -1864,17 +1864,25 @@ if __name__ == '__main__':
             sys.exit(0)
 
         # Get axml object
+        package_names = None
         try:
             axml_obj = pyaxmlparser.APK(targetAPK)
-            # In case of package name parsing issues
+            # get_package() can return '' for obfuscated/unusual APKs even when
+            # the manifest parsed fine. Try aapt2 fallback before discarding.
             if axml_obj.get_package() == '':
-                print(f"\n{errorS} It looks like the target [bold green]AndroidManifest.xml[white] is corrupted!!")
-                axml_obj = None
                 package_names = apka.get_possible_package_names()
-        except:
-            print(f"\n{errorS} It looks like the target [bold green]AndroidManifest.xml[white] is corrupted!!")
+                if package_names:
+                    # Manifest object is still usable for resource scan etc.
+                    # Just patch the missing package name into the report later.
+                    print(f"\n{infoS} Package name empty in manifest — using aapt2 fallback: [bold green]{package_names}")
+                else:
+                    print(f"\n{errorS} It looks like the target [bold green]AndroidManifest.xml[white] is corrupted!!")
+                    axml_obj = None
+        except Exception as _manifest_exc:
+            print(f"\n{errorS} AndroidManifest.xml parse error: {_manifest_exc}")
             axml_obj = None
             package_names = apka.get_possible_package_names()
+
 
         # General informations
         apka.GeneralInformation(targetAPK, axml_obj)
@@ -1891,6 +1899,35 @@ if __name__ == '__main__':
 
             # Deep scanner
             apka.DeepScan(parsed)
+
+            # ── DREBIN API Signal Extraction ──────────────────────────────
+            # Extract ALL referenced class names and method names from DEX
+            # so drebin_scorer.py can match all 215 DREBIN features accurately.
+            print(f"\n{infoS} Extracting DREBIN API signals from DEX bytecode...")
+            drebin_classes = set()
+            drebin_methods  = set()
+            try:
+                from androguard.core.bytecodes.dvm import DalvikVMFormat
+                for dex_raw in parsed.get_all_dex():
+                    try:
+                        dvm = DalvikVMFormat(dex_raw)
+                        for cls in dvm.get_classes():
+                            # Landroid/telephony/SmsManager; → android.telephony.SmsManager
+                            cname = cls.get_name().replace("/", ".").lstrip("L").rstrip(";")
+                            drebin_classes.add(cname)
+                            for meth in cls.get_methods():
+                                drebin_methods.add(meth.get_name())
+                    except Exception:
+                        pass
+            except Exception as _de:
+                pass
+            apka.reportz["drebin_api_signals"] = {
+                "classes": sorted(drebin_classes),
+                "methods": sorted(drebin_methods),
+            }
+            print(f"{infoS} DREBIN signals: {len(drebin_classes)} classes, {len(drebin_methods)} methods")
+
+
 
         # Yara matches
         print(f"\n{infoS} Performing YARA rule matching...")

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
+
 <section class="stack">
   <article class="glass result-head">
     <div class="result-top">
@@ -24,6 +25,7 @@
           <th>Queued At</th>
           <th>Duration</th>
           <th>Open</th>
+          <th>Report</th>
         </tr>
       </thead>
       <tbody id="jobs-table-body">
@@ -40,11 +42,23 @@
             <td>{{ row.created_at_text }}</td>
             <td>{% if row.duration is not none %}{{ row.duration }}s{% else %}-{% endif %}</td>
             <td><a class="open-link {{ row.status }}" href="{{ url_for('job_result', job_id=row.id) }}">Open</a></td>
+            <td>
+              {% if row.status == 'completed' %}
+              <button
+                class="btn-download-report"
+                id="dl-btn-{{ row.id }}"
+                onclick="downloadJobReport('{{ row.id }}', this)"
+                title="Download PDF report"
+              >⬇ PDF</button>
+              {% else %}
+              <span style="opacity:0.35;font-size:0.78rem;">—</span>
+              {% endif %}
+            </td>
           </tr>
           {% endfor %}
         {% else %}
           <tr>
-            <td colspan="6">No jobs yet.</td>
+            <td colspan="7">No jobs yet.</td>
           </tr>
         {% endif %}
       </tbody>
@@ -52,7 +66,37 @@
   </article>
 </section>
 
+<style>
+  .btn-download-report {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid rgba(124,58,237,0.5);
+    border-radius: 6px;
+    background: rgba(124,58,237,0.12);
+    color: #a78bfa;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+  .btn-download-report:hover {
+    background: rgba(124,58,237,0.28);
+    border-color: #7c3aed;
+    color: #c4b5fd;
+  }
+  .btn-download-report:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+</style>
+
 <script>
+  /* ──────────────────────────────────────────────────────────────
+     Queue monitor (unchanged from before)
+  ────────────────────────────────────────────────────────────── */
   function bootQueueMonitor() {
     const statsLine = document.getElementById("queue-stats-line");
     const body = document.getElementById("jobs-table-body");
@@ -63,9 +107,7 @@
 
     if (Array.isArray(initialRows)) {
       initialRows.forEach((row) => {
-        if (!row || !row.id) {
-          return;
-        }
+        if (!row || !row.id) return;
         knownStatus.set(String(row.id), String(row.status || "").toLowerCase());
       });
     }
@@ -75,13 +117,16 @@
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
-        .replaceAll('\"', "&quot;");
+        .replaceAll('"', "&quot;");
     }
 
     function buildRow(row) {
       const duration = row.duration !== null && row.duration !== undefined ? `${row.duration}s` : "-";
       const queueTag = row.status === "queued" && row.queue_position ? ` (#${row.queue_position})` : "";
       const jobUrl = `/jobs/${encodeURIComponent(row.id)}`;
+      const dlBtn = row.status === "completed"
+        ? `<button class="btn-download-report" id="dl-btn-${esc(row.id)}" onclick="downloadJobReport('${esc(row.id)}', this)" title="Download PDF report">⬇ PDF</button>`
+        : `<span style="opacity:0.35;font-size:0.78rem;">—</span>`;
       return `<tr>
         <td>${esc(row.sample_name)}</td>
         <td>${esc(row.preset_label)}</td>
@@ -89,13 +134,12 @@
         <td>${esc(row.created_at_text)}</td>
         <td>${esc(duration)}</td>
         <td><a class="open-link ${esc(row.status)}" href="${jobUrl}">Open</a></td>
+        <td>${dlBtn}</td>
       </tr>`;
     }
 
     function maybeNotify(row) {
-      if (!row || !row.id) {
-        return;
-      }
+      if (!row || !row.id) return;
       const jobId = String(row.id);
       const status = String(row.status || "").toLowerCase();
       const previous = String(knownStatus.get(jobId) || "").toLowerCase();
@@ -116,13 +160,11 @@
     }
 
     function render(data) {
-      if (!data || !data.queue || !Array.isArray(data.jobs)) {
-        return;
-      }
+      if (!data || !data.queue || !Array.isArray(data.jobs)) return;
       data.jobs.forEach(maybeNotify);
       statsLine.textContent = `Queued: ${data.queue.queued} | Running: ${data.queue.running} | Total: ${data.queue.total}`;
       if (data.jobs.length === 0) {
-        body.innerHTML = '<tr><td colspan="6">No jobs yet.</td></tr>';
+        body.innerHTML = '<tr><td colspan="7">No jobs yet.</td></tr>';
         return;
       }
       body.innerHTML = data.jobs.map(buildRow).join("");
@@ -131,9 +173,7 @@
     async function poll() {
       try {
         const res = await fetch(apiUrl, { cache: "no-store" });
-        if (!res.ok) {
-          return;
-        }
+        if (!res.ok) return;
         const payload = await res.json();
         render(payload);
       } catch (_err) {
@@ -150,5 +190,6 @@
   } else {
     bootQueueMonitor();
   }
+
 </script>
 {% endblock %}

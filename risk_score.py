@@ -1,9 +1,12 @@
 """
 CogniDroid Threat Scoring Engine v3
-Multi-signal scoring: static heuristics + VirusTotal intelligence.
+Multi-signal scoring: static heuristics + DREBIN-215 ML + VirusTotal intelligence.
 
-Architecture:
-  final_score = heuristic_score x 0.50  +  vt_score x 0.40  +  combo_amplifier x 0.10
+Architecture (with DREBIN model):
+  final_score = heuristic x 0.40  +  drebin_ml x 0.30  +  vt x 0.20  +  combo x 0.10
+
+Architecture (fallback, no DREBIN model):
+  final_score = heuristic x 0.50  +  vt x 0.40  +  combo x 0.10
 
 Usage: python3 risk_score.py [path_to_report.json]
 """
@@ -11,6 +14,13 @@ Usage: python3 risk_score.py [path_to_report.json]
 import json
 import os
 import sys
+
+# DREBIN-215 XGBoost model — optional, graceful fallback if unavailable
+try:
+    import drebin_scorer as _drebin
+    _DREBIN_AVAILABLE = True
+except Exception:
+    _DREBIN_AVAILABLE = False
 
 
 # ──────────────────────────────────────────────
@@ -560,6 +570,18 @@ def main():
         for combo in combos:
             print("  [+" + str(combo["effective_bonus"]).rjust(2) + "pts] " + combo["name"])
 
+    # ── DREBIN-215 ML Score ───────────────────────────────────────────────────
+    drebin_result = {}
+    drebin_score  = 0
+    if _DREBIN_AVAILABLE:
+        try:
+            drebin_result = _drebin.score_report(report)
+            drebin_score  = drebin_result.get("drebin_score", 0)
+            print(f"\n[*] DREBIN-215 ML Score: {drebin_result['drebin_probability']*100:.1f}%  "
+                  f"({drebin_result['features_active']}/{drebin_result['features_total']} features active)")
+        except Exception as e:
+            print(f"[!] DREBIN scorer error: {e}")
+
     # Save
     base_name = os.path.basename(report_path)
     if base_name.startswith("sc0pe_android_report"):
@@ -573,6 +595,9 @@ def main():
         "final_score": final_score,
         "heuristic_score": heuristic_score,
         "vt_score": vt_score,
+        "drebin_score": drebin_score,
+        "drebin_probability": drebin_result.get("drebin_probability", None),
+        "drebin_features_active": drebin_result.get("features_active", None),
         "risk_label": label,
         "vt_contribution": details["vt_contribution"],
         "vt_threat_type": details["vt_threat_type"],
@@ -594,6 +619,7 @@ def main():
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=4, ensure_ascii=False)
     print("\n[*] Risk report saved: " + risk_name + "\n")
+
 
 
 if __name__ == "__main__":

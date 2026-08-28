@@ -304,7 +304,20 @@ def _load_report_for_job(job: dict) -> dict:
                     {"name": c["name"], "bonus": c["effective_bonus"], "desc": c["desc"]}
                     for c in combos
                 ],
+                "drebin_score": None,
+                "drebin_probability": None,
+                "drebin_features_active": None,
             }
+            # ── DREBIN-215 ML score ─────────────────────────────────────────
+            try:
+                import drebin_scorer as _ds
+                _dr = _ds.score_report(report_data)
+                report_data["heuristic_score"]["drebin_score"]           = _dr.get("drebin_score")
+                report_data["heuristic_score"]["drebin_probability"]     = _dr.get("drebin_probability")
+                report_data["heuristic_score"]["drebin_features_active"] = _dr.get("features_active")
+            except Exception as _de:
+                app.logger.debug("DREBIN scorer skipped: %s", _de)
+
         except Exception as _score_err:
             app.logger.warning("risk_score calculation failed: %s", _score_err)
 
@@ -1671,8 +1684,12 @@ def execute_preset(sample_path: Path, preset: AnalysisPreset, enable_ai: bool) -
             timeout=ANALYSIS_TIMEOUT_SECONDS,
             env=env,
         )
+        # Wait for dynamic analysis with a hard cap — never block static results
         if dyn_future:
-            dyn_future.result()
+            try:
+                dyn_future.result(timeout=70)
+            except Exception:
+                pass  # Dynamic timed out or failed — static results still returned
     except subprocess.TimeoutExpired as exc:
         timed_out = True
         completed = subprocess.CompletedProcess(
@@ -2007,6 +2024,85 @@ def jobs_api():
             "jobs": _job_list_snapshot(limit=100),
         }
     )
+
+
+@app.get("/api/jobs/<job_id>/report")
+def job_report_api(job_id: str):
+    """Return a compact JSON payload for client-side PDF report generation."""
+    job = _job_snapshot(job_id)
+    if not job:
+        return jsonify({"error": "Job not found"}), 404
+
+    if job.get("status") != "completed":
+        return jsonify({"error": "Report only available for completed jobs"}), 400
+
+    report_view = _load_report_for_job(job)
+
+    # ── core identity ──────────────────────────────────────────────
+    ui = report_view.get("report_ui") or {}
+    hs = ui.get("heuristic_score") or {}
+    if isinstance(hs, dict):
+        final_score  = int(hs.get("final_score") or hs.get("heuristic_score") or 0)
+        risk_label   = str(hs.get("risk_label") or "")
+        triggered    = hs.get("triggered_rules") or []
+        combos       = hs.get("triggered_combinations") or []
+        app_name     = str(hs.get("app_name") or job.get("sample_name") or "Unknown")
+        package_name = str(hs.get("package_name") or "")
+        vt_ratio     = str(hs.get("vt_detection_ratio") or "N/A")
+        vt_family    = str(hs.get("vt_threat_family") or "")
+        vt_type      = str(hs.get("vt_threat_type") or "")
+    else:
+        final_score  = 0
+        risk_label   = ""
+        triggered    = []
+        combos       = []
+        app_name     = str(job.get("sample_name") or "Unknown")
+        package_name = ""
+        vt_ratio     = "N/A"
+        vt_family    = ""
+        vt_type      = ""
+
+    # ── permissions ────────────────────────────────────────────────
+    raw_perms = ui.get("permissions") or []
+    perms_list = []
+    for p in raw_perms:
+        if isinstance(p, dict):
+            for k, v in p.items():
+                short = k.replace("android.permission.", "")
+                perms_list.append({"name": short, "level": str(v)})
+        else:
+            perms_list.append({"name": str(p).replace("android.permission.", ""), "level": ""})
+
+    # ── AI text ───────────────────────────────────────────────────
+    ai_ui   = report_view.get("ai_ui") or {}
+    ai_text = str(ai_ui.get("ai_output") or ui.get("ai_output") or "")
+
+    # ── YARA / IoC counts ─────────────────────────────────────────
+    yara_matches = ui.get("matched_rules") or []
+    ioc_summary  = ui.get("ioc_summary") or {}
+
+    return jsonify({
+        "job_id":       job_id,
+        "sample_name":  job.get("sample_name", ""),
+        "app_name":     app_name,
+        "package_name": package_name,
+        "status":       job.get("status", ""),
+        "preset_label": job.get("preset_label", ""),
+        "created_at":   job.get("created_at_text", ""),
+        "duration":     job.get("duration"),
+        "risk_score":   final_score,
+        "risk_label":   risk_label,
+        "triggered_rules":        triggered,
+        "triggered_combinations": combos,
+        "permissions":  perms_list,
+        "yara_count":   len(yara_matches) if isinstance(yara_matches, list) else 0,
+        "ioc_summary":  ioc_summary,
+        "vt_ratio":     vt_ratio,
+        "vt_family":    vt_family,
+        "vt_type":      vt_type,
+        "ai_text":      ai_text,
+        "generated_at": __import__("datetime").datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
+    })
 
 
 @app.get("/jobs/<job_id>")
